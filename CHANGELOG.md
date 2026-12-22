@@ -3,5 +3,6 @@
 All notable changes to this project are documented in this file (Keep a Changelog format).
 
 ## [Unreleased]
+- Added `AppLocale { fr, en, es, de }` enum and strongly-typed `AppL10n` localization dictionary covering all 4 languages with parameterized helpers and automated key-parity / zero-empty-string unit tests (`lib/core/l10n/app_l10n.dart`, `test/l10n_test.dart`).
 - Added `LabelIqPalette` (`ThemeExtension`) with Porcelain Light and Obsidian Dark AAA palettes, `context.liq` accessor, `48×48dp` minimum touch targets, `tabularFigures` numeric typography (`>= 12px`), and automated `computeLuminance()` contrast unit tests (`lib/core/theme/labeliq_theme.dart`, `test/theme_contrast_test.dart`).
 - Added Principal-grade ARCHITECTURE.md and 20+ task ROADMAP.md for autonomous 6x/day continuous delivery.
