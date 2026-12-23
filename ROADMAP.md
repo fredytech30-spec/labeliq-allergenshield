@@ -4,7 +4,7 @@
 
 - [x] [P1-Arch] Créer `LabelIqPalette` (`ThemeExtension`) Porcelain Light + Obsidian Dark AAA et test unitaire de contraste `computeLuminance()` — `lib/core/theme/labeliq_theme.dart`, `test/theme_contrast_test.dart`
 - [x] [P1-Arch] Créer `AppLocale { fr, en, es, de }` et dictionnaire typé `AppL10n` (4 langues complètes + test zéro clé vide) — `lib/core/l10n/app_l10n.dart`, `test/l10n_test.dart`
-- [ ] [P1-Arch] Enrichir les modèles immuables (`CustomRule`, `MenuDishVerdict`, `PantryItem`, `RecallAlert`, `toJson`/`fromJson`) + tests round-trip — `lib/models/labeliq_models.dart`, `test/models_test.dart`
+- [x] [P1-Arch] Enrichir les modèles immuables (`CustomRule`, `MenuDishVerdict`, `PantryItem`, `RecallAlert`, `toJson`/`fromJson`) + tests round-trip — `lib/models/labeliq_models.dart`, `test/models_test.dart`
 - [ ] [P1-Arch] Créer `LabelIqController` (`ChangeNotifier`) + `LabelIqScope` (`InheritedNotifier`) et tests unitaires d'état — `lib/core/state/labeliq_controller.dart`, `test/controller_test.dart`
 - [ ] [P1-Arch] Brancher `lib/main.dart` et les écrans sur `LabelIqScope` et `ThemeExtension` (suppression prop-drilling `isEn`) — `lib/main.dart`, `lib/screens/*.dart`
 - [ ] [P2-Engine] Compléter `allergen_db.dart` avec les 6 allergènes EU-14/FDA-9 manquants (`fish`, `celery`, `mustard`, `lupin`, `sulfites`, `molluscs`) + synonymes multilingues & tests — `lib/data/allergen_db.dart`, `test/safety_engine_test.dart`
