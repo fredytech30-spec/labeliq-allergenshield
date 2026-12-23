@@ -13,7 +13,7 @@
 - [ ] [P2-Engine] Créer `e_number_catalog.dart` (35+ additifs critiques `E1105`, `E322`, `E306`, `E621`, `E220–E228`, `E120`, `E904` en 4 langues) + extracteur regex & tests — `lib/services/e_number_catalog.dart`, `test/e_number_catalog_test.dart`
 - [ ] [P2-Engine] Créer `menu_dish_parser.dart` pour l'évaluation plat par plat (`List<MenuDishVerdict>`) sur `ScanMode.menu` + tests — `lib/services/menu_dish_parser.dart`, `lib/services/safety_engine.dart`, `test/menu_dish_parser_test.dart`
 - [ ] [P2-Engine] Créer `profile_backup_codec.dart` (Export/Import JSON `schemaVersion: 1` validé) + tests erreurs/round-trip — `lib/services/profile_backup_codec.dart`, `test/profile_backup_codec_test.dart`
-- [ ] [P3-UX] Ajouter la chorégraphie d'animation (reveal badge + jauge OCR `CustomPainter`) et `HapticFeedback` différencié dans `verdict_sheet.dart` — `lib/screens/verdict_sheet.dart`
+- [x] [P3-UX] Ajouter la chorégraphie d'animation (reveal badge + jauge OCR `CustomPainter`) et `HapticFeedback` différencié dans `verdict_sheet.dart` — `lib/screens/verdict_sheet.dart`
 - [ ] [P3-UX] Ajouter la carte **Menu Dish-by-Dish Breakdown** dans `verdict_sheet.dart` et enrichir le preset Tokyo Menu (4 plats : 2 sûrs, 2 à risque) — `lib/screens/verdict_sheet.dart`, `lib/data/sample_scans.dart`
 - [ ] [P3-UX] Ajouter le bottom sheet interactif **E-Number Quick Lookup** au tap sur toute puce `E\d{3,4}` — `lib/widgets/e_number_inspector_sheet.dart`, `lib/screens/verdict_sheet.dart`
 - [ ] [P3-UX] Construire l'onglet **Safe Pantry** (favoris VERTS vérifiés, réévaluation dynamique si un profil change, partage presse-papiers) — `lib/screens/pantry_screen.dart`, `lib/main.dart`, `lib/screens/verdict_sheet.dart`
