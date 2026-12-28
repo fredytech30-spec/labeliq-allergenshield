@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/l10n/app_l10n.dart';
+import '../core/state/labeliq_controller.dart';
 import '../core/theme/labeliq_theme.dart';
 import '../data/allergen_db.dart';
 import '../models/labeliq_models.dart';
@@ -23,11 +25,12 @@ Future<void> triggerVerdictHaptic(VerdictLevel level) {
 }
 
 /// Displays the deterministic Fail-Safe verdict modal sheet for a [ScanResult].
+///
+/// Reads localization and household profiles from [LabelIqScope] when available.
 Future<void> showVerdictSheet(
   BuildContext context,
   ScanResult result, {
-  required bool isEn,
-  required VoidCallback onOpenAllergyCard,
+  VoidCallback? onOpenAllergyCard,
 }) {
   final LabelIqPalette liq = context.liq;
   return showModalBottomSheet<void>(
@@ -44,11 +47,19 @@ Future<void> showVerdictSheet(
         builder: (BuildContext context, ScrollController scrollController) {
           return VerdictSheetBody(
             result: result,
-            isEn: isEn,
             scrollController: scrollController,
             onOpenAllergyCard: () {
               Navigator.of(sheetContext).pop();
-              onOpenAllergyCard();
+              if (onOpenAllergyCard != null) {
+                onOpenAllergyCard();
+              } else {
+                final LabelIqController? scopeCtrl =
+                    LabelIqScope.maybeOf(context);
+                showAllergyCardDialog(
+                  context,
+                  scopeCtrl?.profiles ?? const <HealthProfile>[],
+                );
+              }
             },
           );
         },
@@ -63,15 +74,17 @@ class VerdictSheetBody extends StatefulWidget {
   const VerdictSheetBody({
     super.key,
     required this.result,
-    required this.isEn,
+    this.isEn,
     required this.scrollController,
-    required this.onOpenAllergyCard,
+    this.onOpenAllergyCard,
   });
 
   final ScanResult result;
-  final bool isEn;
+
+  /// Optional legacy language override when rendered outside [LabelIqScope].
+  final bool? isEn;
   final ScrollController scrollController;
-  final VoidCallback onOpenAllergyCard;
+  final VoidCallback? onOpenAllergyCard;
 
   @override
   State<VerdictSheetBody> createState() => _VerdictSheetBodyState();
@@ -157,12 +170,20 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
     super.dispose();
   }
 
+  AppL10n _resolveL10n(BuildContext context) {
+    final LabelIqController? scopeCtrl = LabelIqScope.maybeOf(context);
+    if (scopeCtrl != null) {
+      return scopeCtrl.l10n;
+    }
+    return AppL10n.of((widget.isEn ?? false) ? AppLocale.en : AppLocale.fr);
+  }
+
   @override
   Widget build(BuildContext context) {
     final LabelIqPalette liq = context.liq;
     final ScanResult result = widget.result;
-    final bool isEn = widget.isEn;
-    final _VerdictPalette palette = _paletteFor(result.overallVerdict, isEn, liq);
+    final AppL10n l10n = _resolveL10n(context);
+    final _VerdictPalette palette = _paletteFor(result.overallVerdict, l10n, liq);
 
     final List<({String member, TriggeredRule rule})> allTriggers =
         <({String member, TriggeredRule rule})>[];
@@ -188,7 +209,7 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
             controller: widget.scrollController,
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
             children: <Widget>[
-              _buildVerdictHero(context, palette, liq),
+              _buildVerdictHero(context, palette, l10n, liq),
               const SizedBox(height: 16),
               FadeTransition(
                 opacity: _contentOpacity,
@@ -197,32 +218,30 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      _buildProductMetaCard(liq),
+                      _buildProductMetaCard(l10n, liq),
                       const SizedBox(height: 16),
-                      _buildFamilyBreakdown(liq),
+                      _buildFamilyBreakdown(l10n, liq),
                       if (allTriggers.isNotEmpty) ...<Widget>[
                         const SizedBox(height: 18),
                         _sectionEyebrow(
-                          isEn ? 'DETECTED TRIGGERS' : 'DÉCLENCHEURS DÉTECTÉS',
+                          l10n.detectedTriggersEyebrow,
                           liq,
                         ),
                         const SizedBox(height: 10),
                         ...allTriggers.map(
                           (({String member, TriggeredRule rule}) entry) =>
-                              _buildTriggerCard(entry, liq),
+                              _buildTriggerCard(entry, l10n, liq),
                         ),
                       ],
                       if (result.translatedText != null &&
                           result.translatedText!.trim().isNotEmpty) ...<Widget>[
                         const SizedBox(height: 18),
-                        _buildTranslationCard(liq),
+                        _buildTranslationCard(l10n, liq),
                       ],
                       if (result.alternatives.isNotEmpty) ...<Widget>[
                         const SizedBox(height: 18),
                         _sectionEyebrow(
-                          isEn
-                              ? 'SAFER ALTERNATIVES'
-                              : 'ALTERNATIVES PLUS SÛRES',
+                          l10n.saferAlternativesEyebrow,
                           liq,
                         ),
                         const SizedBox(height: 10),
@@ -238,12 +257,10 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
                             child: OutlinedButton.icon(
                               onPressed: () {
                                 unawaited(HapticFeedback.mediumImpact());
-                                unawaited(_copyShareAlert(context));
+                                unawaited(_copyShareAlert(context, l10n));
                               },
                               icon: const Icon(Icons.ios_share_rounded, size: 17),
-                              label: Text(
-                                isEn ? 'Share Alert' : 'Partager Alerte',
-                              ),
+                              label: Text(l10n.shareAlertCta),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -251,18 +268,26 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
                             child: FilledButton.icon(
                               onPressed: () {
                                 unawaited(HapticFeedback.selectionClick());
-                                widget.onOpenAllergyCard();
+                                if (widget.onOpenAllergyCard != null) {
+                                  widget.onOpenAllergyCard!();
+                                } else {
+                                  final LabelIqController? scopeCtrl =
+                                      LabelIqScope.maybeOf(context);
+                                  showAllergyCardDialog(
+                                    context,
+                                    scopeCtrl?.profiles ??
+                                        const <HealthProfile>[],
+                                  );
+                                }
                               },
                               icon: const Icon(Icons.translate_rounded, size: 17),
-                              label: Text(
-                                isEn ? 'Allergy Card' : 'Carte Allergies',
-                              ),
+                              label: Text(l10n.allergyCardCta),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 16),
-                      _buildDisclaimer(liq),
+                      _buildDisclaimer(l10n, liq),
                     ],
                   ),
                 ),
@@ -277,6 +302,7 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
   Widget _buildVerdictHero(
     BuildContext context,
     _VerdictPalette palette,
+    AppL10n l10n,
     LabelIqPalette liq,
   ) {
     final ScanResult result = widget.result;
@@ -347,7 +373,6 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
                   trackColor: palette.border,
                   surfaceColor: liq.surface,
                   inkColor: palette.ink,
-                  isEn: widget.isEn,
                 );
               },
             ),
@@ -357,7 +382,7 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
     );
   }
 
-  Widget _buildProductMetaCard(LabelIqPalette liq) {
+  Widget _buildProductMetaCard(AppL10n l10n, LabelIqPalette liq) {
     final ScanResult result = widget.result;
     return Container(
       padding: const EdgeInsets.all(15),
@@ -388,7 +413,7 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
           ),
           const SizedBox(height: 8),
           Text(
-            'Source : ${result.source}',
+            '${l10n.sourceLabel} : ${result.source}',
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -400,13 +425,12 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
     );
   }
 
-  Widget _buildFamilyBreakdown(LabelIqPalette liq) {
-    final bool isEn = widget.isEn;
+  Widget _buildFamilyBreakdown(AppL10n l10n, LabelIqPalette liq) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         _sectionEyebrow(
-          isEn ? 'FAMILY VERDICT BREAKDOWN' : 'VERDICT PAR MEMBRE',
+          l10n.familyBreakdownEyebrow,
           liq,
         ),
         const SizedBox(height: 10),
@@ -414,7 +438,7 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
           spacing: 8,
           runSpacing: 8,
           children: widget.result.profileVerdicts.map((ProfileVerdict pv) {
-            final _VerdictPalette p = _paletteFor(pv.verdict, isEn, liq);
+            final _VerdictPalette p = _paletteFor(pv.verdict, l10n, liq);
             return Container(
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
               decoration: BoxDecoration(
@@ -446,6 +470,7 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
 
   Widget _buildTriggerCard(
     ({String member, TriggeredRule rule}) entry,
+    AppL10n l10n,
     LabelIqPalette liq,
   ) {
     final bool isDanger = entry.rule.isDanger;
@@ -503,7 +528,7 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              '${widget.isEn ? 'Matched' : 'Détecté'} : "${entry.rule.matchedIngredient}"',
+              '${l10n.matchedLabel} : "${entry.rule.matchedIngredient}"',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -525,7 +550,7 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
     );
   }
 
-  Widget _buildTranslationCard(LabelIqPalette liq) {
+  Widget _buildTranslationCard(AppL10n l10n, LabelIqPalette liq) {
     final ScanResult result = widget.result;
     return Container(
       padding: const EdgeInsets.all(14),
@@ -538,9 +563,7 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           _sectionEyebrow(
-            widget.isEn
-                ? 'ORIGINAL & TRANSLATED TEXT'
-                : 'TEXTE ORIGINAL & TRADUIT',
+            l10n.translatedTextEyebrow,
             liq,
           ),
           const SizedBox(height: 8),
@@ -633,7 +656,7 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
     );
   }
 
-  Widget _buildDisclaimer(LabelIqPalette liq) {
+  Widget _buildDisclaimer(AppL10n l10n, LabelIqPalette liq) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -652,9 +675,7 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              widget.isEn
-                  ? 'Informational tool only — not a medical device. Always verify physical product packaging and consult a physician for severe allergies or prescriptions.'
-                  : 'Outil d’aide informatif uniquement — ne constitue pas un dispositif médical. Vérifiez toujours l’emballage physique et consultez un médecin en cas d’allergie sévère.',
+              l10n.medicalDisclaimer,
               style: TextStyle(
                 fontSize: 12,
                 height: 1.4,
@@ -667,7 +688,7 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
     );
   }
 
-  Future<void> _copyShareAlert(BuildContext context) async {
+  Future<void> _copyShareAlert(BuildContext context, AppL10n l10n) async {
     final ScanResult result = widget.result;
     final StringBuffer buffer = StringBuffer()
       ..writeln(
@@ -686,11 +707,7 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            widget.isEn
-                ? 'Family alert copied to clipboard.'
-                : 'Alerte famille copiée dans le presse-papiers.',
-          ),
+          content: Text(l10n.clipboardAlertCopied),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -721,7 +738,6 @@ class OcrConfidenceGauge extends StatelessWidget {
     required this.trackColor,
     required this.surfaceColor,
     required this.inkColor,
-    required this.isEn,
   });
 
   final double confidence;
@@ -730,7 +746,6 @@ class OcrConfidenceGauge extends StatelessWidget {
   final Color trackColor;
   final Color surfaceColor;
   final Color inkColor;
-  final bool isEn;
 
   @override
   Widget build(BuildContext context) {
@@ -739,9 +754,7 @@ class OcrConfidenceGauge extends StatelessWidget {
     final int confidencePct = (clampedConfidence * 100).round();
     final bool isFailSafe =
         clampedConfidence < LabelIqSafetyEngine.minSafeOcrConfidence;
-    final String statusLabel = isFailSafe
-        ? (isEn ? 'OCR <85%' : 'OCR <85%')
-        : 'OCR';
+    final String statusLabel = isFailSafe ? 'OCR <85%' : 'OCR';
 
     return Semantics(
       label: 'OCR $confidencePct%',
@@ -903,7 +916,7 @@ class _VerdictPalette {
 
 _VerdictPalette _paletteFor(
   VerdictLevel level,
-  bool isEn,
+  AppL10n l10n,
   LabelIqPalette liq,
 ) {
   switch (level) {
@@ -912,11 +925,9 @@ _VerdictPalette _paletteFor(
         bg: liq.safeBg,
         ink: liq.safeInk,
         border: liq.safeBorder,
-        label: isEn ? 'SAFE FOR FAMILY' : 'SÛR POUR LA FAMILLE',
-        shortTag: isEn ? 'Safe' : 'Sûr',
-        subtitle: isEn
-            ? 'No monitored allergens, INCI triggers, or drug interactions found.'
-            : 'Aucun allergène, irritant INCI ou interaction détecté.',
+        label: l10n.verdictSafeTitle,
+        shortTag: l10n.verdictSafeTag,
+        subtitle: l10n.verdictSafeSubtitle,
         smallIcon: Icons.verified_user_rounded,
       );
     case VerdictLevel.caution:
@@ -924,11 +935,9 @@ _VerdictPalette _paletteFor(
         bg: liq.amberBg,
         ink: liq.amberInk,
         border: liq.amberBorder,
-        label: isEn ? 'CAUTION ADVISED' : 'PRUDENCE REQUISE',
-        shortTag: isEn ? 'Caution' : 'Prudence',
-        subtitle: isEn
-            ? 'Contains potential sensitizers, traces, or moderate watch ingredients.'
-            : 'Contient des traces, sensibilisants ou ingrédients à surveiller.',
+        label: l10n.verdictCautionTitle,
+        shortTag: l10n.verdictCautionTag,
+        subtitle: l10n.verdictCautionSubtitle,
         smallIcon: Icons.warning_amber_rounded,
       );
     case VerdictLevel.danger:
@@ -936,11 +945,9 @@ _VerdictPalette _paletteFor(
         bg: liq.dangerBg,
         ink: liq.dangerInk,
         border: liq.dangerBorder,
-        label: isEn ? 'DO NOT USE / AVOID' : 'DANGER — À ÉVITER',
-        shortTag: isEn ? 'Avoid' : 'Danger',
-        subtitle: isEn
-            ? 'Direct allergen, strict trace, pregnancy, or medication conflict detected.'
-            : 'Allergène direct, trace stricte, risque grossesse ou interaction détectée.',
+        label: l10n.verdictDangerTitle,
+        shortTag: l10n.verdictDangerTag,
+        subtitle: l10n.verdictDangerSubtitle,
         smallIcon: Icons.dangerous_rounded,
       );
     case VerdictLevel.unverified:
@@ -948,11 +955,9 @@ _VerdictPalette _paletteFor(
         bg: liq.amberBg,
         ink: liq.amberInk,
         border: liq.amberBorder,
-        label: isEn ? 'UNVERIFIED — CHECK LABEL' : 'NON VÉRIFIÉ — CONTRÔLER',
-        shortTag: isEn ? 'Unverified' : 'Incertain',
-        subtitle: isEn
-            ? 'Fail-Safe active: OCR confidence below 85% or ingredients incomplete.'
-            : 'Fail-Safe actif : confiance OCR < 85 % ou liste d’ingrédients incomplète.',
+        label: l10n.verdictUnverifiedTitle,
+        shortTag: l10n.verdictUnverifiedTag,
+        subtitle: l10n.verdictUnverifiedSubtitle,
         smallIcon: Icons.help_outline_rounded,
       );
   }

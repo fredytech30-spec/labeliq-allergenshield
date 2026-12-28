@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:labeliq/core/l10n/app_l10n.dart';
+import 'package:labeliq/core/state/labeliq_controller.dart';
 import 'package:labeliq/core/theme/labeliq_theme.dart';
 import 'package:labeliq/models/labeliq_models.dart';
 import 'package:labeliq/screens/verdict_sheet.dart';
@@ -263,29 +265,38 @@ void main() {
 
     testWidgets('renders cleanly in Obsidian Dark and Allergy Card dialog meets >= 48dp touch target',
         (WidgetTester tester) async {
+      final LabelIqController controller =
+          LabelIqController(locale: AppLocale.en);
+      addTearDown(controller.dispose);
+
       await tester.pumpWidget(
-        MaterialApp(
-          theme: buildLabelIqDarkTheme(),
-          home: Builder(
-            builder: (BuildContext context) {
-              return Scaffold(
-                body: Center(
-                  child: FilledButton(
-                    onPressed: () {
-                      showVerdictSheet(
-                        context,
-                        _buildSampleScan(verdict: VerdictLevel.danger),
-                        isEn: true,
-                        onOpenAllergyCard: () {
-                          showAllergyCardDialog(context, const <HealthProfile>[]);
-                        },
-                      );
-                    },
-                    child: const Text('Open Verdict'),
+        LabelIqScope(
+          controller: controller,
+          child: MaterialApp(
+            theme: buildLabelIqDarkTheme(),
+            home: Builder(
+              builder: (BuildContext context) {
+                return Scaffold(
+                  body: Center(
+                    child: FilledButton(
+                      onPressed: () {
+                        showVerdictSheet(
+                          context,
+                          _buildSampleScan(verdict: VerdictLevel.danger),
+                          onOpenAllergyCard: () {
+                            showAllergyCardDialog(
+                              context,
+                              const <HealthProfile>[],
+                            );
+                          },
+                        );
+                      },
+                      child: const Text('Open Verdict'),
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       );

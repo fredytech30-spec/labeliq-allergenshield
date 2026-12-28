@@ -1,24 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../core/l10n/app_l10n.dart';
+import '../core/state/labeliq_controller.dart';
+import '../core/theme/labeliq_theme.dart';
 import '../data/allergen_db.dart';
 import '../models/labeliq_models.dart';
 import '../services/safety_engine.dart';
-import '../theme/labeliq_theme.dart';
 
 /// 3-step editorial onboarding wizard culminating in the Safety Shield Passport.
+///
+/// Consumes [LabelIqScope] and [LabelIqPalette] directly without prop-drilling.
 class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({
-    super.key,
-    required this.isEn,
-    required this.onToggleLanguage,
-    required this.onCompleteProfile,
-    required this.onUseFamilyDemo,
-  });
-
-  final bool isEn;
-  final VoidCallback onToggleLanguage;
-  final ValueChanged<HealthProfile> onCompleteProfile;
-  final VoidCallback onUseFamilyDemo;
+  const OnboardingScreen({super.key});
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -39,14 +32,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
-  HealthProfile _buildDraftProfile() {
+  HealthProfile _buildDraftProfile(AppL10n l10n) {
     final String enteredName = _nameController.text.trim();
     return HealthProfile(
       id: 'profile_primary',
-      name: enteredName.isEmpty
-          ? (widget.isEn ? 'My Profile' : 'Mon Profil')
-          : enteredName,
-      relation: widget.isEn ? 'Primary Shield' : 'Bouclier Principal',
+      name: enteredName.isEmpty ? l10n.defaultProfileName : enteredName,
+      relation: l10n.defaultProfileRelation,
       active: true,
       allergens: _allergens.toList(growable: false),
       strictTraces: _strictTraces,
@@ -66,31 +57,38 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bool isEn = widget.isEn;
-    final HealthProfile draft = _buildDraftProfile();
+    final LabelIqController ctrl = context.labelIq;
+    final LabelIqController ctrlRead = context.labelIqRead;
+    final AppL10n l10n = ctrl.l10n;
+    final LabelIqPalette liq = context.liq;
+    final bool disableAnimations = MediaQuery.disableAnimationsOf(context);
+
+    final HealthProfile draft = _buildDraftProfile(l10n);
     final int monitoredSubstances =
         LabelIqSafetyEngine.countMonitoredSubstances(<HealthProfile>[draft]);
     final int activeRules =
         LabelIqSafetyEngine.countActiveRules(<HealthProfile>[draft]);
 
     return Scaffold(
-      backgroundColor: LabelIqColors.porcelain,
+      backgroundColor: liq.canvas,
       body: SafeArea(
         child: Column(
           children: <Widget>[
-            _buildTopBar(context, isEn),
-            _buildStepIndicator(isEn),
+            _buildTopBar(ctrl, ctrlRead, l10n, liq),
+            _buildStepIndicator(l10n, liq),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    if (_step == 0) _buildStepOne(isEn),
-                    if (_step == 1) _buildStepTwo(isEn),
+                    if (_step == 0)
+                      _buildStepOne(l10n, liq, disableAnimations),
+                    if (_step == 1) _buildStepTwo(l10n, liq),
                     if (_step == 2)
                       _buildStepThree(
-                        isEn: isEn,
+                        l10n: l10n,
+                        liq: liq,
                         draft: draft,
                         monitoredSubstances: monitoredSubstances,
                         activeRules: activeRules,
@@ -99,14 +97,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
               ),
             ),
-            _buildBottomBar(isEn, draft),
+            _buildBottomBar(ctrlRead, l10n, liq, draft),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildTopBar(BuildContext context, bool isEn) {
+  Widget _buildTopBar(
+    LabelIqController ctrl,
+    LabelIqController ctrlRead,
+    AppL10n l10n,
+    LabelIqPalette liq,
+  ) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
       child: Row(
@@ -115,12 +118,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: LabelIqColors.botanical,
+              color: liq.brandPrimary,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.shield_outlined,
-              color: Colors.white,
+              color: liq.onBrandPrimary,
               size: 19,
             ),
           ),
@@ -128,51 +131,52 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              const Text(
-                'LabelIQ',
+              Text(
+                l10n.appTitle,
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.3,
-                  color: LabelIqColors.forest,
+                  color: liq.inkPrimary,
                 ),
               ),
               Text(
-                isEn ? 'AllergenShield' : 'Bouclier Allergènes',
-                style: const TextStyle(
-                  fontSize: 11,
+                l10n.appSubtitle,
+                style: TextStyle(
+                  fontSize: 12,
                   fontWeight: FontWeight.w500,
-                  color: LabelIqColors.mutedInk,
+                  color: liq.inkSecondary,
                 ),
               ),
             ],
           ),
           const Spacer(),
           OutlinedButton(
-            onPressed: widget.onToggleLanguage,
+            onPressed: ctrlRead.cycleLocale,
             style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              minimumSize: const Size(44, 34),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              minimumSize: const Size(48, 48),
             ),
             child: Text(
-              isEn ? 'EN' : 'FR',
+              ctrl.locale.upperCode,
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
             ),
           ),
           const SizedBox(width: 8),
           TextButton(
-            onPressed: widget.onUseFamilyDemo,
+            onPressed: ctrlRead.useFamilyDemo,
             style: TextButton.styleFrom(
-              backgroundColor: LabelIqColors.linen,
-              foregroundColor: LabelIqColors.forest,
+              backgroundColor: liq.surfaceAlt,
+              foregroundColor: liq.inkPrimary,
+              minimumSize: const Size(48, 48),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
-                side: const BorderSide(color: LabelIqColors.border),
+                side: BorderSide(color: liq.border),
               ),
             ),
             child: Text(
-              isEn ? 'Family Demo' : 'Démo Famille',
+              l10n.familyDemoCta,
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ),
@@ -181,10 +185,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _buildStepIndicator(bool isEn) {
-    final List<String> titles = isEn
-        ? <String>['1. Allergies', '2. Health', '3. Skin & Meds']
-        : <String>['1. Allergies', '2. Santé', '3. Peau & Trait.'];
+  Widget _buildStepIndicator(AppL10n l10n, LabelIqPalette liq) {
+    final List<String> titles = <String>[
+      l10n.onboardingStep1Label,
+      l10n.onboardingStep2Label,
+      l10n.onboardingStep3Label,
+    ];
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
@@ -200,9 +206,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   Container(
                     height: 3,
                     decoration: BoxDecoration(
-                      color: active
-                          ? LabelIqColors.botanical
-                          : LabelIqColors.border,
+                      color: active ? liq.brandPrimary : liq.border,
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
@@ -212,12 +216,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight:
                           index == _step ? FontWeight.w700 : FontWeight.w500,
-                      color: index == _step
-                          ? LabelIqColors.forest
-                          : LabelIqColors.subtleInk,
+                      color: index == _step ? liq.inkPrimary : liq.inkSubtle,
                     ),
                   ),
                 ],
@@ -229,30 +231,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _buildStepOne(bool isEn) {
+  Widget _buildStepOne(
+    AppL10n l10n,
+    LabelIqPalette liq,
+    bool disableAnimations,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          isEn
-              ? 'Build your deterministic\nsafety shield.'
-              : 'Configurez votre bouclier\nde sécurité déterministe.',
-          style: const TextStyle(
+          l10n.onboardingHeadlineStep1,
+          style: TextStyle(
             fontSize: 25,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.6,
             height: 1.15,
-            color: LabelIqColors.forest,
+            color: liq.inkPrimary,
           ),
         ),
         const SizedBox(height: 8),
         Text(
-          isEn
-              ? 'Select food allergens, hidden derivatives (E1105, E322), and trace sensitivity.'
-              : 'Sélectionnez les allergènes, dérivés cachés (E1105, E322) et la tolérance aux traces.',
-          style: const TextStyle(
+          l10n.onboardingSubtitleStep1,
+          style: TextStyle(
             fontSize: 14,
-            color: LabelIqColors.mutedInk,
+            color: liq.inkSecondary,
             height: 1.45,
           ),
         ),
@@ -261,25 +263,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           controller: _nameController,
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
-            labelText: isEn ? 'Profile Name (optional)' : 'Prénom du profil (optionnel)',
-            hintText: isEn ? 'e.g. Claire, Léo...' : 'ex. Claire, Léo...',
+            labelText: l10n.profileNameLabel,
+            hintText: l10n.profileNameHint,
             prefixIcon: const Icon(Icons.person_outline, size: 20),
           ),
         ),
         const SizedBox(height: 18),
-        _sectionEyebrow(isEn ? 'FOOD ALLERGENS' : 'ALLERGÈNES ALIMENTAIRES'),
+        _sectionEyebrow(l10n.foodAllergensEyebrow, liq),
         const SizedBox(height: 10),
-        _buildRuleGrid(allergenOptions, _allergens),
+        _buildRuleGrid(allergenOptions, _allergens, liq, disableAnimations),
         const SizedBox(height: 18),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: LabelIqColors.surface,
+            color: liq.surface,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: _strictTraces
-                  ? LabelIqColors.botanical
-                  : LabelIqColors.border,
+              color: _strictTraces ? liq.brandPrimary : liq.border,
             ),
           ),
           child: Row(
@@ -289,23 +289,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      isEn
-                          ? 'Strict Trace Protection'
-                          : 'Protection Stricte Traces',
-                      style: const TextStyle(
+                      l10n.strictTraceTitle,
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: LabelIqColors.forest,
+                        color: liq.inkPrimary,
                       ),
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      isEn
-                          ? 'Flag "May contain traces of..." as DANGER instead of Caution.'
-                          : 'Classer « Peut contenir des traces de… » en DANGER plutôt que Prudence.',
-                      style: const TextStyle(
+                      l10n.strictTraceSubtitle,
+                      style: TextStyle(
                         fontSize: 12,
-                        color: LabelIqColors.mutedInk,
+                        color: liq.inkSecondary,
                         height: 1.38,
                       ),
                     ),
@@ -315,7 +311,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               const SizedBox(width: 10),
               Switch(
                 value: _strictTraces,
-                onChanged: (bool value) => setState(() => _strictTraces = value),
+                onChanged: (bool value) =>
+                    setState(() => _strictTraces = value),
               ),
             ],
           ),
@@ -324,43 +321,40 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _buildStepTwo(bool isEn) {
+  Widget _buildStepTwo(AppL10n l10n, LabelIqPalette liq) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          isEn
-              ? 'Pregnancy & clinical\nhealth rules.'
-              : 'Grossesse & conditions\ncliniques.',
-          style: const TextStyle(
+          l10n.onboardingHeadlineStep2,
+          style: TextStyle(
             fontSize: 25,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.6,
             height: 1.15,
-            color: LabelIqColors.forest,
+            color: liq.inkPrimary,
           ),
         ),
         const SizedBox(height: 8),
         Text(
-          isEn
-              ? 'Monitor retinoids, raw milk, glycemic syrups, or blood-pressure triggers.'
-              : 'Surveillez les rétinoïdes, laits crus, sirops glycémiques ou facteurs d’hypertension.',
-          style: const TextStyle(
+          l10n.onboardingSubtitleStep2,
+          style: TextStyle(
             fontSize: 14,
-            color: LabelIqColors.mutedInk,
+            color: liq.inkSecondary,
             height: 1.45,
           ),
         ),
         const SizedBox(height: 18),
-        _sectionEyebrow(isEn ? 'HEALTH CONDITIONS' : 'CONDITIONS DE SANTÉ'),
+        _sectionEyebrow(l10n.healthConditionsEyebrow, liq),
         const SizedBox(height: 10),
-        _buildRuleList(conditionOptions, _conditions),
+        _buildRuleList(conditionOptions, _conditions, liq),
       ],
     );
   }
 
   Widget _buildStepThree({
-    required bool isEn,
+    required AppL10n l10n,
+    required LabelIqPalette liq,
     required HealthProfile draft,
     required int monitoredSubstances,
     required int activeRules,
@@ -369,39 +363,36 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          isEn
-              ? 'Skin sensitivities &\nmedication interactions.'
-              : 'Sensibilités cutanées &\ninteractions médicamenteuses.',
-          style: const TextStyle(
+          l10n.onboardingHeadlineStep3,
+          style: TextStyle(
             fontSize: 25,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.6,
             height: 1.15,
-            color: LabelIqColors.forest,
+            color: liq.inkPrimary,
           ),
         ),
         const SizedBox(height: 8),
         Text(
-          isEn
-              ? 'Detect INCI fragrance allergens and drug-food conflicts like grapefruit + statins.'
-              : 'Détectez les allergènes INCI et interactions médicament-aliment (pamplemousse + statines).',
-          style: const TextStyle(
+          l10n.onboardingSubtitleStep3,
+          style: TextStyle(
             fontSize: 14,
-            color: LabelIqColors.mutedInk,
+            color: liq.inkSecondary,
             height: 1.45,
           ),
         ),
         const SizedBox(height: 18),
-        _sectionEyebrow(isEn ? 'SKIN & INCI' : 'PEAU & COSMÉTIQUES INCI'),
+        _sectionEyebrow(l10n.skinInciEyebrow, liq),
         const SizedBox(height: 8),
-        _buildRuleList(skinOptions, _skin),
+        _buildRuleList(skinOptions, _skin, liq),
         const SizedBox(height: 18),
-        _sectionEyebrow(isEn ? 'MEDICATIONS' : 'TRAITEMENTS EN COURS'),
+        _sectionEyebrow(l10n.medicationsEyebrow, liq),
         const SizedBox(height: 8),
-        _buildRuleList(medicationOptions, _medications),
+        _buildRuleList(medicationOptions, _medications, liq),
         const SizedBox(height: 22),
         _buildPassportCard(
-          isEn: isEn,
+          l10n: l10n,
+          liq: liq,
           draft: draft,
           monitoredSubstances: monitoredSubstances,
           activeRules: activeRules,
@@ -411,18 +402,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _buildPassportCard({
-    required bool isEn,
+    required AppL10n l10n,
+    required LabelIqPalette liq,
     required HealthProfile draft,
     required int monitoredSubstances,
     required int activeRules,
   }) {
+    final bool isDark = liq.brightness == Brightness.dark;
+    final Color cardBg = isDark ? liq.surface : liq.inkPrimary;
+    final Color cardTitle = isDark ? liq.inkPrimary : liq.canvas;
+    final Color cardSub = isDark ? liq.inkSecondary : liq.safeBg;
+    final Color metricBg = isDark ? liq.surfaceAlt : liq.brandPrimary;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: LabelIqColors.forest,
+        color: cardBg,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: LabelIqColors.botanical),
+        border: Border.all(color: liq.brandPrimary),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -433,23 +431,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: LabelIqColors.botanical,
+                  color: liq.safeBg,
                   borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: liq.safeBorder),
                 ),
                 child: Text(
-                  isEn ? 'SAFETY SHIELD PASSPORT' : 'PASSEPORT BOUCLIER SANTÉ',
-                  style: const TextStyle(
-                    fontSize: 10,
+                  l10n.passportEyebrow,
+                  style: TextStyle(
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: 0.9,
-                    color: LabelIqColors.safeBg,
+                    letterSpacing: 0.7,
+                    color: liq.safeInk,
                   ),
                 ),
               ),
               const Spacer(),
-              const Icon(
+              Icon(
                 Icons.verified_user_outlined,
-                color: LabelIqColors.safeBg,
+                color: cardSub,
                 size: 20,
               ),
             ],
@@ -457,21 +456,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           const SizedBox(height: 14),
           Text(
             draft.name,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: cardTitle,
               letterSpacing: -0.3,
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            isEn
-                ? '100% On-Device Deterministic Rules · Zero Cloud Delay'
-                : 'Règles 100 % Déterministes Hors-Ligne · Zéro Latence',
-            style: const TextStyle(
+            l10n.passportSubtitle,
+            style: TextStyle(
               fontSize: 12,
-              color: Color(0xFFB8C7BF),
+              color: cardSub,
             ),
           ),
           const SizedBox(height: 16),
@@ -479,15 +476,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             children: <Widget>[
               Expanded(
                 child: _passportMetric(
+                  bg: metricBg,
+                  border: liq.border,
+                  valueColor: isDark ? liq.inkPrimary : liq.onBrandPrimary,
+                  labelColor: isDark ? liq.inkSecondary : liq.safeBg,
                   value: '$monitoredSubstances',
-                  label: isEn ? 'Monitored Substances' : 'Substances Surveillées',
+                  label: l10n.monitoredSubstancesLabel,
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _passportMetric(
+                  bg: metricBg,
+                  border: liq.border,
+                  valueColor: isDark ? liq.inkPrimary : liq.onBrandPrimary,
+                  labelColor: isDark ? liq.inkSecondary : liq.safeBg,
                   value: '$activeRules',
-                  label: isEn ? 'Active Rule Groups' : 'Règles Actives',
+                  label: l10n.activeRuleGroupsLabel,
                 ),
               ),
             ],
@@ -497,32 +502,39 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _passportMetric({required String value, required String label}) {
+  Widget _passportMetric({
+    required Color bg,
+    required Color border,
+    required Color valueColor,
+    required Color labelColor,
+    required String value,
+    required String label,
+  }) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF19322A),
+        color: bg,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF284D40)),
+        border: Border.all(color: border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
-              fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+              color: valueColor,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
             ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
-            style: const TextStyle(
-              fontSize: 11,
-              color: Color(0xFFC9D6CF),
+            style: TextStyle(
+              fontSize: 12,
+              color: labelColor,
             ),
           ),
         ],
@@ -530,7 +542,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _buildRuleGrid(List<RuleDefinition> rules, Set<String> selected) {
+  Widget _buildRuleGrid(
+    List<RuleDefinition> rules,
+    Set<String> selected,
+    LabelIqPalette liq,
+    bool disableAnimations,
+  ) {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -540,17 +557,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           onTap: () => _toggleId(selected, rule.id),
           borderRadius: BorderRadius.circular(12),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
+            duration: disableAnimations
+                ? Duration.zero
+                : const Duration(milliseconds: 140),
+            constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
             decoration: BoxDecoration(
-              color: isSelected
-                  ? LabelIqColors.botanical
-                  : LabelIqColors.surface,
+              color: isSelected ? liq.brandPrimary : liq.surface,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: isSelected
-                    ? LabelIqColors.botanical
-                    : LabelIqColors.border,
+                color: isSelected ? liq.brandPrimary : liq.border,
               ),
             ),
             child: Row(
@@ -561,7 +577,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ? Icons.check_circle_rounded
                       : Icons.add_circle_outline_rounded,
                   size: 16,
-                  color: isSelected ? Colors.white : LabelIqColors.mutedInk,
+                  color: isSelected ? liq.onBrandPrimary : liq.inkSecondary,
                 ),
                 const SizedBox(width: 7),
                 Text(
@@ -569,7 +585,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: isSelected ? Colors.white : LabelIqColors.forest,
+                    color: isSelected ? liq.onBrandPrimary : liq.inkPrimary,
                   ),
                 ),
               ],
@@ -580,7 +596,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _buildRuleList(List<RuleDefinition> rules, Set<String> selected) {
+  Widget _buildRuleList(
+    List<RuleDefinition> rules,
+    Set<String> selected,
+    LabelIqPalette liq,
+  ) {
     return Column(
       children: rules.map((RuleDefinition rule) {
         final bool isSelected = selected.contains(rule.id);
@@ -590,16 +610,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             onTap: () => _toggleId(selected, rule.id),
             borderRadius: BorderRadius.circular(14),
             child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: isSelected
-                    ? LabelIqColors.safeBg
-                    : LabelIqColors.surface,
+                color: isSelected ? liq.safeBg : liq.surface,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: isSelected
-                      ? LabelIqColors.botanical
-                      : LabelIqColors.border,
+                  color: isSelected ? liq.brandPrimary : liq.border,
                 ),
               ),
               child: Row(
@@ -610,18 +627,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       children: <Widget>[
                         Text(
                           rule.label,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: LabelIqColors.forest,
+                            color: liq.inkPrimary,
                           ),
                         ),
                         const SizedBox(height: 3),
                         Text(
                           rule.shortDescription,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: LabelIqColors.mutedInk,
+                            color: liq.inkSecondary,
                           ),
                         ),
                       ],
@@ -632,9 +649,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     isSelected
                         ? Icons.check_circle_rounded
                         : Icons.radio_button_unchecked_rounded,
-                    color: isSelected
-                        ? LabelIqColors.botanical
-                        : LabelIqColors.strongBorder,
+                    color: isSelected ? liq.brandPrimary : liq.strongBorder,
                   ),
                 ],
               ),
@@ -645,31 +660,36 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _sectionEyebrow(String text) {
+  Widget _sectionEyebrow(String text, LabelIqPalette liq) {
     return Text(
       text,
-      style: const TextStyle(
-        fontSize: 11,
+      style: TextStyle(
+        fontSize: 12,
         fontWeight: FontWeight.w700,
-        letterSpacing: 0.9,
-        color: LabelIqColors.subtleInk,
+        letterSpacing: 0.8,
+        color: liq.inkSubtle,
       ),
     );
   }
 
-  Widget _buildBottomBar(bool isEn, HealthProfile draft) {
+  Widget _buildBottomBar(
+    LabelIqController ctrlRead,
+    AppL10n l10n,
+    LabelIqPalette liq,
+    HealthProfile draft,
+  ) {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-      decoration: const BoxDecoration(
-        color: LabelIqColors.surface,
-        border: Border(top: BorderSide(color: LabelIqColors.border)),
+      decoration: BoxDecoration(
+        color: liq.surface,
+        border: Border(top: BorderSide(color: liq.border)),
       ),
       child: Row(
         children: <Widget>[
           if (_step > 0) ...<Widget>[
             OutlinedButton(
               onPressed: () => setState(() => _step--),
-              child: Text(isEn ? 'Back' : 'Retour'),
+              child: Text(l10n.backCta),
             ),
             const SizedBox(width: 10),
           ],
@@ -679,13 +699,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 if (_step < 2) {
                   setState(() => _step++);
                 } else {
-                  widget.onCompleteProfile(draft);
+                  ctrlRead.completeOnboardingWithProfile(draft);
                 }
               },
               child: Text(
-                _step < 2
-                    ? (isEn ? 'Continue' : 'Continuer')
-                    : (isEn ? 'Activate Safety Shield' : 'Activer mon Bouclier'),
+                _step < 2 ? l10n.continueCta : l10n.activateShieldCta,
               ),
             ),
           ),

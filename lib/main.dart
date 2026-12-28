@@ -1,134 +1,89 @@
 import 'package:flutter/material.dart';
 
-import 'data/sample_scans.dart';
-import 'models/labeliq_models.dart';
+import 'core/l10n/app_l10n.dart';
+import 'core/state/labeliq_controller.dart';
+import 'core/theme/labeliq_theme.dart';
 import 'screens/family_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/scanner_screen.dart';
 import 'screens/verdict_sheet.dart';
-import 'services/safety_engine.dart';
-import 'theme/labeliq_theme.dart';
 
 void main() {
   runApp(const LabelIqApp());
 }
 
 /// Root widget for LabelIQ (AllergenShield).
-class LabelIqApp extends StatelessWidget {
-  const LabelIqApp({super.key});
+///
+/// Hosts [LabelIqScope] above [MaterialApp] so every screen, modal sheet, and
+/// dialog subscribes reactively to [LabelIqController] and [LabelIqPalette].
+class LabelIqApp extends StatefulWidget {
+  const LabelIqApp({super.key, this.controller});
+
+  /// Optional externally managed controller (primarily for deterministic tests).
+  final LabelIqController? controller;
+
+  @override
+  State<LabelIqApp> createState() => _LabelIqAppState();
+}
+
+class _LabelIqAppState extends State<LabelIqApp> {
+  LabelIqController? _ownedController;
+
+  LabelIqController get _controller =>
+      widget.controller ?? (_ownedController ??= LabelIqController());
+
+  @override
+  void didUpdateWidget(covariant LabelIqApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller == null && widget.controller != null) {
+      _ownedController?.dispose();
+      _ownedController = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _ownedController?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'LabelIQ — AllergenShield',
-      debugShowCheckedModeBanner: false,
-      theme: buildLabelIqTheme(),
-      home: const _LabelIqShell(),
+    final LabelIqController controller = _controller;
+
+    return LabelIqScope(
+      controller: controller,
+      child: AnimatedBuilder(
+        animation: controller,
+        builder: (BuildContext context, Widget? child) {
+          return MaterialApp(
+            title: 'LabelIQ — AllergenShield',
+            debugShowCheckedModeBanner: false,
+            locale: controller.locale.flutterLocale,
+            theme: buildLabelIqLightTheme(),
+            darkTheme: buildLabelIqDarkTheme(),
+            themeMode: controller.themeMode,
+            home: const _LabelIqShell(),
+          );
+        },
+      ),
     );
   }
 }
 
-class _LabelIqShell extends StatefulWidget {
+class _LabelIqShell extends StatelessWidget {
   const _LabelIqShell();
 
-  @override
-  State<_LabelIqShell> createState() => _LabelIqShellState();
-}
+  Future<void> _showPaywallSheet(BuildContext context) async {
+    final LabelIqController ctrl = context.labelIqRead;
+    final AppL10n l10n = context.l10n;
+    final LabelIqPalette liq = context.liq;
 
-class _LabelIqShellState extends State<_LabelIqShell> {
-  bool _showOnboarding = true;
-  int _tabIndex = 0;
-  bool _isEn = false;
-  bool _offlineMode = true;
-  bool _trialActivated = false;
-
-  late List<HealthProfile> _profiles;
-  late List<ScanResult> _history;
-
-  @override
-  void initState() {
-    super.initState();
-    _profiles = List<HealthProfile>.of(defaultFamilyProfiles);
-    _history = List<ScanResult>.of(sampleScans);
-  }
-
-  void _toggleLanguage() {
-    setState(() => _isEn = !_isEn);
-  }
-
-  void _toggleOffline() {
-    setState(() => _offlineMode = !_offlineMode);
-  }
-
-  void _completeOnboardingWithProfile(HealthProfile customProfile) {
-    final List<HealthProfile> nextProfiles = <HealthProfile>[customProfile];
-    setState(() {
-      _profiles = nextProfiles;
-      _history = buildSampleScans(nextProfiles);
-      _showOnboarding = false;
-      _tabIndex = 0;
-    });
-  }
-
-  void _useFamilyDemo() {
-    final List<HealthProfile> demoProfiles =
-        List<HealthProfile>.of(defaultFamilyProfiles);
-    setState(() {
-      _profiles = demoProfiles;
-      _history = buildSampleScans(demoProfiles);
-      _showOnboarding = false;
-      _tabIndex = 0;
-    });
-  }
-
-  void _toggleProfile(String profileId) {
-    setState(() {
-      _profiles = _profiles
-          .map(
-            (HealthProfile p) =>
-                p.id == profileId ? p.copyWith(active: !p.active) : p,
-          )
-          .toList(growable: false);
-    });
-  }
-
-  void _addProfile(HealthProfile profile) {
-    setState(() {
-      _profiles = <HealthProfile>[..._profiles, profile];
-    });
-  }
-
-  void _handleScanCompleted(ScanResult result) {
-    setState(() {
-      _history = <ScanResult>[
-        result,
-        ..._history.where((ScanResult item) => item.id != result.id),
-      ];
-    });
-    showVerdictSheet(
-      context,
-      result,
-      isEn: _isEn,
-      onOpenAllergyCard: () => showAllergyCardDialog(context, _profiles),
-    );
-  }
-
-  void _openExistingScan(ScanResult result) {
-    showVerdictSheet(
-      context,
-      result,
-      isEn: _isEn,
-      onOpenAllergyCard: () => showAllergyCardDialog(context, _profiles),
-    );
-  }
-
-  Future<void> _showPaywallSheet() async {
-    final bool isEn = _isEn;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: LabelIqColors.porcelain,
+      backgroundColor: liq.canvas,
       builder: (BuildContext sheetContext) {
         return Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
@@ -142,7 +97,7 @@ class _LabelIqShellState extends State<_LabelIqShell> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: LabelIqColors.strongBorder,
+                      color: liq.strongBorder,
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
@@ -150,93 +105,80 @@ class _LabelIqShellState extends State<_LabelIqShell> {
                 const SizedBox(height: 16),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: LabelIqColors.safeBg,
+                    color: liq.safeBg,
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: LabelIqColors.safeBorder),
+                    border: Border.all(color: liq.safeBorder),
                   ),
                   child: Text(
-                    isEn ? 'LABELIQ FAMILY PRO' : 'LABELIQ FAMILLE PRO',
-                    style: const TextStyle(
-                      fontSize: 10,
+                    l10n.paywallEyebrow,
+                    style: TextStyle(
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: 0.9,
-                      color: LabelIqColors.safeInk,
+                      letterSpacing: 0.7,
+                      color: liq.safeInk,
                     ),
                   ),
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  isEn
-                      ? 'Start your 7-day free trial.\nZero surprise billing.'
-                      : 'Démarrez votre essai gratuit\nde 7 jours. Sans surprise.',
-                  style: const TextStyle(
+                  l10n.paywallHeadline,
+                  style: TextStyle(
                     fontSize: 23,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.5,
                     height: 1.18,
-                    color: LabelIqColors.forest,
+                    color: liq.inkPrimary,
                   ),
                 ),
                 const SizedBox(height: 16),
                 _trialTimelineRow(
+                  liq: liq,
                   icon: Icons.lock_open_rounded,
-                  title: isEn ? 'Today — Full Access' : 'Aujourd’hui — Accès Complet',
-                  subtitle: isEn
-                      ? 'Unlimited family profiles, Menu 40+ OCR & INCI cosmetics.'
-                      : 'Profils famille illimités, Menu 40+ OCR & cosmétiques INCI.',
+                  title: l10n.paywallDay0Title,
+                  subtitle: l10n.paywallDay0Subtitle,
                 ),
                 _trialTimelineRow(
+                  liq: liq,
                   icon: Icons.notifications_active_outlined,
-                  title: isEn ? 'Day 5 — Friendly Reminder' : 'Jour 5 — Rappel Transparent',
-                  subtitle: isEn
-                      ? 'We notify you 48h before your trial ends.'
-                      : 'Notification envoyée 48 h avant la fin de l’essai.',
+                  title: l10n.paywallDay5Title,
+                  subtitle: l10n.paywallDay5Subtitle,
                 ),
                 _trialTimelineRow(
+                  liq: liq,
                   icon: Icons.verified_outlined,
-                  title: isEn ? 'Day 7 — Annual Plan' : 'Jour 7 — Abonnement Annuel',
-                  subtitle: isEn
-                      ? '€39.99/year (€3.33/mo). Cancel anytime in one tap.'
-                      : '39,99 €/an (3,33 €/mois). Annulable en un clic.',
+                  title: l10n.paywallDay7Title,
+                  subtitle: l10n.paywallDay7Subtitle,
                 ),
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
                     onPressed: () {
-                      setState(() => _trialActivated = true);
+                      ctrl.activateTrial();
                       Navigator.of(sheetContext).pop();
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text(
-                            isEn
-                                ? '7-day LabelIQ Pro trial activated (demo).'
-                                : 'Essai gratuit 7 jours LabelIQ Pro activé (démo).',
-                          ),
+                          content: Text(l10n.paywallTrialActivatedToast),
                           behavior: SnackBarBehavior.floating,
                         ),
                       );
                     },
                     child: Text(
-                      _trialActivated
-                          ? (isEn ? 'Trial Active' : 'Essai Déjà Actif')
-                          : (isEn
-                              ? 'Try Free for 7 Days'
-                              : 'Essayer Gratuitement 7 Jours'),
+                      ctrl.trialActivated
+                          ? l10n.paywallTrialActiveCta
+                          : l10n.paywallStartTrialCta,
                     ),
                   ),
                 ),
                 const SizedBox(height: 8),
                 Center(
                   child: Text(
-                    isEn
-                        ? '0 € due today · Cancel anytime'
-                        : '0 € facturé aujourd’hui · Annulation à tout moment',
-                    style: const TextStyle(
+                    l10n.paywallFootnote,
+                    style: TextStyle(
                       fontSize: 12,
-                      color: LabelIqColors.mutedInk,
+                      color: liq.inkSecondary,
                     ),
                   ),
                 ),
@@ -249,6 +191,7 @@ class _LabelIqShellState extends State<_LabelIqShell> {
   }
 
   Widget _trialTimelineRow({
+    required LabelIqPalette liq,
     required IconData icon,
     required String title,
     required String subtitle,
@@ -262,11 +205,11 @@ class _LabelIqShellState extends State<_LabelIqShell> {
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: LabelIqColors.surface,
+              color: liq.surface,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: LabelIqColors.border),
+              border: Border.all(color: liq.border),
             ),
-            child: Icon(icon, size: 18, color: LabelIqColors.botanical),
+            child: Icon(icon, size: 18, color: liq.brandPrimary),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -275,18 +218,18 @@ class _LabelIqShellState extends State<_LabelIqShell> {
               children: <Widget>[
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: LabelIqColors.forest,
+                    color: liq.inkPrimary,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: LabelIqColors.mutedInk,
+                    color: liq.inkSecondary,
                     height: 1.38,
                   ),
                 ),
@@ -300,17 +243,19 @@ class _LabelIqShellState extends State<_LabelIqShell> {
 
   @override
   Widget build(BuildContext context) {
-    if (_showOnboarding) {
-      return OnboardingScreen(
-        isEn: _isEn,
-        onToggleLanguage: _toggleLanguage,
-        onCompleteProfile: _completeOnboardingWithProfile,
-        onUseFamilyDemo: _useFamilyDemo,
-      );
+    final LabelIqController ctrl = context.labelIq;
+    final LabelIqController ctrlRead = context.labelIqRead;
+    final AppL10n l10n = ctrl.l10n;
+    final LabelIqPalette liq = context.liq;
+
+    if (ctrl.showOnboarding) {
+      return const OnboardingScreen();
     }
 
+    final int activeTab = ctrl.tabIndex.clamp(0, 2);
+
     return Scaffold(
-      backgroundColor: LabelIqColors.porcelain,
+      backgroundColor: liq.canvas,
       appBar: AppBar(
         title: Row(
           children: <Widget>[
@@ -318,47 +263,47 @@ class _LabelIqShellState extends State<_LabelIqShell> {
               width: 30,
               height: 30,
               decoration: BoxDecoration(
-                color: LabelIqColors.botanical,
+                color: liq.brandPrimary,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.shield_outlined,
-                color: Colors.white,
+                color: liq.onBrandPrimary,
                 size: 17,
               ),
             ),
             const SizedBox(width: 9),
-            const Text('LabelIQ'),
+            Text(l10n.appTitle),
           ],
         ),
         actions: <Widget>[
           TextButton(
-            onPressed: _toggleLanguage,
+            onPressed: ctrlRead.cycleLocale,
             style: TextButton.styleFrom(
-              foregroundColor: LabelIqColors.forest,
-              minimumSize: const Size(44, 36),
+              foregroundColor: liq.inkPrimary,
+              minimumSize: const Size(48, 48),
             ),
             child: Text(
-              _isEn ? 'EN' : 'FR',
+              ctrl.locale.upperCode,
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
             ),
           ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: OutlinedButton(
-              onPressed: _showPaywallSheet,
+              onPressed: () => _showPaywallSheet(context),
               style: OutlinedButton.styleFrom(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                minimumSize: const Size(52, 34),
-                side: const BorderSide(color: LabelIqColors.botanical),
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                minimumSize: const Size(52, 48),
+                side: BorderSide(color: liq.brandPrimary),
               ),
               child: Text(
-                _trialActivated ? 'PRO' : (_isEn ? '7d Free' : 'Essai 7j'),
-                style: const TextStyle(
-                  fontSize: 11,
+                ctrl.trialActivated ? l10n.proBadge : l10n.trialBadge,
+                style: TextStyle(
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: LabelIqColors.botanical,
+                  color: liq.brandPrimary,
                 ),
               ),
             ),
@@ -370,206 +315,240 @@ class _LabelIqShellState extends State<_LabelIqShell> {
         ),
       ),
       body: IndexedStack(
-        index: _tabIndex,
+        index: activeTab,
         children: <Widget>[
-          ScannerScreen(
-            profiles: _profiles,
-            isEn: _isEn,
-            offlineMode: _offlineMode,
-            onToggleOffline: _toggleOffline,
-            onOpenFamilyTab: () => setState(() => _tabIndex = 1),
-            onScanCompleted: _handleScanCompleted,
+          const ScannerScreen(),
+          const FamilyScreen(),
+          _SettingsTab(
+            onOpenPaywall: () => _showPaywallSheet(context),
           ),
-          FamilyScreen(
-            profiles: _profiles,
-            history: _history,
-            isEn: _isEn,
-            onToggleProfile: _toggleProfile,
-            onAddProfile: _addProfile,
-            onOpenAllergyCard: () => showAllergyCardDialog(context, _profiles),
-            onSelectScan: _openExistingScan,
-          ),
-          _buildSettingsTab(),
         ],
       ),
       bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: LabelIqColors.border)),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: liq.border)),
         ),
         child: BottomNavigationBar(
-          currentIndex: _tabIndex,
-          onTap: (int idx) => setState(() => _tabIndex = idx),
+          currentIndex: activeTab,
+          onTap: ctrlRead.setTabIndex,
           items: <BottomNavigationBarItem>[
             BottomNavigationBarItem(
               icon: const Icon(Icons.qr_code_scanner_rounded),
-              label: 'Scanner',
+              label: l10n.navScanner,
             ),
             BottomNavigationBarItem(
               icon: const Icon(Icons.family_restroom_rounded),
-              label: _isEn ? 'Family' : 'Famille',
+              label: l10n.navFamily,
             ),
             BottomNavigationBarItem(
               icon: const Icon(Icons.tune_rounded),
-              label: _isEn ? 'Settings & Pro' : 'Réglages & Pro',
+              label: l10n.navSettings,
             ),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _buildSettingsTab() {
-    final bool isEn = _isEn;
-    final int monitored =
-        LabelIqSafetyEngine.countMonitoredSubstances(_profiles);
-    final int rules = LabelIqSafetyEngine.countActiveRules(_profiles);
+class _SettingsTab extends StatelessWidget {
+  const _SettingsTab({required this.onOpenPaywall});
+
+  final VoidCallback onOpenPaywall;
+
+  @override
+  Widget build(BuildContext context) {
+    final LabelIqController ctrl = context.labelIq;
+    final LabelIqController ctrlRead = context.labelIqRead;
+    final AppL10n l10n = ctrl.l10n;
+    final LabelIqPalette liq = context.liq;
+    final bool isDark = liq.brightness == Brightness.dark;
+
+    final Color heroBg = isDark ? liq.surfaceAlt : liq.inkPrimary;
+    final Color heroTitle = isDark ? liq.inkPrimary : liq.canvas;
+    final Color heroSubtitle = isDark ? liq.inkSecondary : liq.safeBg;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
       children: <Widget>[
         Text(
-          isEn ? 'Settings & Pro' : 'Réglages & Pro',
-          style: const TextStyle(
+          l10n.settingsTitle,
+          style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.5,
-            color: LabelIqColors.forest,
+            color: liq.inkPrimary,
           ),
         ),
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: LabelIqColors.forest,
+            color: heroBg,
             borderRadius: BorderRadius.circular(18),
+            border: isDark ? Border.all(color: liq.border) : null,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                _trialActivated
-                    ? (isEn
-                        ? 'LabelIQ Pro Trial Active'
-                        : 'Essai LabelIQ Pro Actif')
-                    : (isEn
-                        ? 'Unlock LabelIQ Family Pro'
-                        : 'Passez à LabelIQ Famille Pro'),
-                style: const TextStyle(
+                ctrl.trialActivated
+                    ? l10n.proCardActiveTitle
+                    : l10n.proCardUnlockTitle,
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  color: heroTitle,
                 ),
               ),
               const SizedBox(height: 6),
               Text(
-                isEn
-                    ? 'Unlimited family profiles, 40+ restaurant menu OCR, and offline INCI safety.'
-                    : 'Profils famille illimités, OCR menus 40+ langues et sécurité cosmétique INCI hors-ligne.',
-                style: const TextStyle(
+                l10n.proCardSubtitle,
+                style: TextStyle(
                   fontSize: 13,
-                  color: Color(0xFFC2D1C9),
+                  color: heroSubtitle,
                   height: 1.4,
                 ),
               ),
               const SizedBox(height: 14),
               FilledButton(
-                onPressed: _showPaywallSheet,
+                onPressed: onOpenPaywall,
                 style: FilledButton.styleFrom(
-                  backgroundColor: LabelIqColors.safeBg,
-                  foregroundColor: LabelIqColors.forest,
+                  backgroundColor: isDark ? liq.brandPrimary : liq.safeBg,
+                  foregroundColor: isDark ? liq.onBrandPrimary : liq.inkPrimary,
                 ),
-                child: Text(
-                  isEn ? 'View 7-Day Free Trial' : 'Voir l’Essai Gratuit 7 Jours',
-                ),
+                child: Text(l10n.viewTrialCta),
               ),
             ],
           ),
         ),
         const SizedBox(height: 16),
         _settingsCard(
+          liq: liq,
           children: <Widget>[
-            SwitchListTile(
+            ListTile(
+              leading: Icon(Icons.language_rounded, color: liq.brandPrimary),
               title: Text(
-                isEn ? 'English Interface (FR / EN)' : 'Interface Anglaise (FR / EN)',
-                style: const TextStyle(
+                l10n.languageLabel,
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: LabelIqColors.forest,
+                  color: liq.inkPrimary,
                 ),
               ),
               subtitle: Text(
-                isEn
-                    ? 'Switch live between French and English.'
-                    : 'Basculer instantanément entre Français et Anglais.',
-                style: const TextStyle(fontSize: 12),
+                '${ctrl.locale.nativeName} · ${l10n.languageSubtitle}',
+                style: TextStyle(fontSize: 12, color: liq.inkSecondary),
               ),
-              value: _isEn,
-              onChanged: (_) => _toggleLanguage(),
+              trailing: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: liq.surfaceAlt,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: liq.border),
+                ),
+                child: Text(
+                  ctrl.locale.upperCode,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: liq.inkPrimary,
+                  ),
+                ),
+              ),
+              onTap: ctrlRead.cycleLocale,
             ),
             const Divider(),
             SwitchListTile(
               title: Text(
-                isEn ? 'Offline-First Mode' : 'Mode Hors-Ligne Prioritaire',
-                style: const TextStyle(
+                l10n.darkModeLabel,
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: LabelIqColors.forest,
+                  color: liq.inkPrimary,
                 ),
               ),
               subtitle: Text(
-                isEn
-                    ? 'Run 100% deterministic allergen rules locally on device.'
-                    : 'Exécuter 100 % des règles allergènes en local sur l’appareil.',
-                style: const TextStyle(fontSize: 12),
+                l10n.darkModeSubtitle,
+                style: TextStyle(fontSize: 12, color: liq.inkSecondary),
               ),
-              value: _offlineMode,
-              onChanged: (_) => _toggleOffline(),
+              value: ctrl.isDarkMode,
+              onChanged: (bool dark) =>
+                  ctrlRead.setThemeMode(dark ? ThemeMode.dark : ThemeMode.light),
+            ),
+            const Divider(),
+            SwitchListTile(
+              title: Text(
+                l10n.offlineModeLabel,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: liq.inkPrimary,
+                ),
+              ),
+              subtitle: Text(
+                l10n.offlineModeSubtitle,
+                style: TextStyle(fontSize: 12, color: liq.inkSecondary),
+              ),
+              value: ctrl.offlineMode,
+              onChanged: ctrlRead.setOfflineMode,
             ),
           ],
         ),
         const SizedBox(height: 14),
         _settingsCard(
+          liq: liq,
           children: <Widget>[
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.translate_rounded,
-                color: LabelIqColors.botanical,
+                color: liq.brandPrimary,
               ),
               title: Text(
-                isEn ? 'Restaurant Allergy Card' : 'Carte Allergies Restaurant',
-                style: const TextStyle(
+                l10n.allergyCardBannerTitle,
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                ),
-              ),
-              subtitle: const Text('FR · EN · JA · ES · DE'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => showAllergyCardDialog(context, _profiles),
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(
-                Icons.restart_alt_rounded,
-                color: LabelIqColors.botanical,
-              ),
-              title: Text(
-                isEn ? 'Re-run Onboarding Wizard' : 'Relancer l’Assistant Profil',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
+                  color: liq.inkPrimary,
                 ),
               ),
               subtitle: Text(
-                isEn
-                    ? '$monitored monitored substances · $rules active rule groups'
-                    : '$monitored substances surveillées · $rules groupes actifs',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+                l10n.allergyCardSubtitle,
+                style: TextStyle(fontSize: 12, color: liq.inkSecondary),
+              ),
+              trailing: Icon(Icons.chevron_right_rounded, color: liq.inkSubtle),
+              onTap: () => showAllergyCardDialog(context, ctrlRead.profiles),
+            ),
+            const Divider(),
+            ListTile(
+              leading: Icon(
+                Icons.restart_alt_rounded,
+                color: liq.brandPrimary,
+              ),
+              title: Text(
+                l10n.rerunOnboardingTitle,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: liq.inkPrimary,
                 ),
               ),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => setState(() => _showOnboarding = true),
+              subtitle: Text(
+                l10n.monitoredSummary(
+                  ctrl.monitoredSubstancesCount,
+                  ctrl.activeRulesCount,
+                ),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: liq.inkSecondary,
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
+                ),
+              ),
+              trailing: Icon(Icons.chevron_right_rounded, color: liq.inkSubtle),
+              onTap: ctrlRead.reopenOnboarding,
             ),
           ],
         ),
@@ -577,12 +556,15 @@ class _LabelIqShellState extends State<_LabelIqShell> {
     );
   }
 
-  Widget _settingsCard({required List<Widget> children}) {
+  Widget _settingsCard({
+    required LabelIqPalette liq,
+    required List<Widget> children,
+  }) {
     return Container(
       decoration: BoxDecoration(
-        color: LabelIqColors.surface,
+        color: liq.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: LabelIqColors.border),
+        border: Border.all(color: liq.border),
       ),
       child: Column(children: children),
     );

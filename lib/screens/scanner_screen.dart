@@ -1,29 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../core/l10n/app_l10n.dart';
+import '../core/state/labeliq_controller.dart';
+import '../core/theme/labeliq_theme.dart';
 import '../data/sample_scans.dart';
 import '../models/labeliq_models.dart';
-import '../services/safety_engine.dart';
-import '../theme/labeliq_theme.dart';
+import 'verdict_sheet.dart';
 
 /// Primary Scanner workspace with active family chip, offline indicator,
 /// 3-mode switcher, manual/OCR ingredient analyzer, and 4 real-life scenario cards.
+///
+/// Consumes [LabelIqScope] and [LabelIqPalette] directly without prop-drilling.
 class ScannerScreen extends StatefulWidget {
-  const ScannerScreen({
-    super.key,
-    required this.profiles,
-    required this.isEn,
-    required this.offlineMode,
-    required this.onToggleOffline,
-    required this.onOpenFamilyTab,
-    required this.onScanCompleted,
-  });
-
-  final List<HealthProfile> profiles;
-  final bool isEn;
-  final bool offlineMode;
-  final VoidCallback onToggleOffline;
-  final VoidCallback onOpenFamilyTab;
-  final ValueChanged<ScanResult> onScanCompleted;
+  const ScannerScreen({super.key});
 
   @override
   State<ScannerScreen> createState() => _ScannerScreenState();
@@ -42,122 +31,130 @@ class _ScannerScreenState extends State<ScannerScreen> {
     super.dispose();
   }
 
-  void _runCustomScan() {
+  void _runCustomScan(BuildContext context) {
+    final LabelIqController ctrlRead = context.labelIqRead;
+    final AppL10n l10n = ctrlRead.l10n;
     final String raw = _ingredientsController.text.trim();
     final String productName = _productController.text.trim().isEmpty
-        ? _defaultProductName()
+        ? _defaultProductName(l10n)
         : _productController.text.trim();
 
-    final ScanResult result = LabelIqSafetyEngine.evaluateIngredients(
+    final ScanResult result = ctrlRead.runScan(
       mode: _mode,
       productName: productName,
-      brand: widget.isEn ? 'Manual / OCR Scan' : 'Scan Manuel / OCR',
-      category: _modeLabel(_mode, widget.isEn),
-      detectedLang: widget.isEn ? 'AUTO → EN' : 'AUTO → FR',
+      brand: l10n.manualScanBrand,
+      category: _modeLabel(_mode, l10n),
+      detectedLang: 'AUTO → ${ctrlRead.locale.upperCode}',
       rawText: raw,
       ocrConfidence: _simulateLowOcr ? 0.68 : 0.96,
-      profiles: widget.profiles,
-      source: widget.offlineMode
-          ? (widget.isEn
-              ? 'On-Device Deterministic Engine (Offline)'
-              : 'Moteur Déterministe Local (Hors-ligne)')
-          : (widget.isEn
-              ? 'LabelIQ Hybrid Verification'
-              : 'Vérification Hybride LabelIQ'),
+      source: ctrlRead.offlineMode ? l10n.sourceOffline : l10n.sourceHybrid,
     );
-    widget.onScanCompleted(result);
+
+    showVerdictSheet(context, result);
   }
 
-  String _defaultProductName() {
+  String _defaultProductName(AppL10n l10n) {
     switch (_mode) {
       case ScanMode.barcode:
-        return widget.isEn ? 'Scanned Barcode Item' : 'Produit Code-barres';
+        return l10n.defaultProductBarcode;
       case ScanMode.label:
-        return widget.isEn ? 'Scanned Ingredient Label' : 'Étiquette Analysée';
+        return l10n.defaultProductLabel;
       case ScanMode.menu:
-        return widget.isEn ? 'Translated Menu Dish' : 'Plat de Menu Traduit';
+        return l10n.defaultProductMenu;
     }
   }
 
-  String _modeLabel(ScanMode mode, bool isEn) {
+  String _modeLabel(ScanMode mode, AppL10n l10n) {
     switch (mode) {
       case ScanMode.barcode:
-        return isEn ? 'Barcode' : 'Code-barres';
+        return l10n.modeBarcode;
       case ScanMode.label:
-        return isEn ? 'Label' : 'Étiquette';
+        return l10n.modeLabel;
       case ScanMode.menu:
-        return 'Menu 40+';
+        return l10n.modeMenu;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final bool isEn = widget.isEn;
-    final List<HealthProfile> activeProfiles =
-        widget.profiles.where((HealthProfile p) => p.active).toList();
-    final int monitoredCount =
-        LabelIqSafetyEngine.countMonitoredSubstances(widget.profiles);
+    final LabelIqController ctrl = context.labelIq;
+    final LabelIqController ctrlRead = context.labelIqRead;
+    final AppL10n l10n = ctrl.l10n;
+    final LabelIqPalette liq = context.liq;
+    final bool disableAnimations = MediaQuery.disableAnimationsOf(context);
+
+    final List<HealthProfile> activeProfiles = ctrl.activeProfiles;
+    final int monitoredCount = ctrl.monitoredSubstancesCount;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
       children: <Widget>[
-        _buildStatusRow(isEn, activeProfiles, monitoredCount),
+        _buildStatusRow(
+          ctrl: ctrl,
+          ctrlRead: ctrlRead,
+          l10n: l10n,
+          liq: liq,
+          activeProfiles: activeProfiles,
+          monitoredCount: monitoredCount,
+        ),
         const SizedBox(height: 16),
         Text(
-          isEn
-              ? 'Instant safety verdict\nfor your whole table.'
-              : 'Verdict de sécurité instantané\npour toute la famille.',
-          style: const TextStyle(
+          l10n.scannerHeadline,
+          style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.55,
             height: 1.16,
-            color: LabelIqColors.forest,
+            color: liq.inkPrimary,
           ),
         ),
         const SizedBox(height: 14),
-        _buildModeSwitcher(isEn),
+        _buildModeSwitcher(l10n, liq, disableAnimations),
         const SizedBox(height: 16),
-        _buildScannerComposerCard(isEn),
+        _buildScannerComposerCard(context, l10n, liq),
         const SizedBox(height: 22),
         Row(
           children: <Widget>[
             Text(
-              isEn ? 'REAL-LIFE SCENARIOS' : 'SCÉNARIOS RÉELS (1 CLIC)',
-              style: const TextStyle(
-                fontSize: 11,
+              l10n.scenariosEyebrow,
+              style: TextStyle(
+                fontSize: 12,
                 fontWeight: FontWeight.w700,
-                letterSpacing: 0.9,
-                color: LabelIqColors.subtleInk,
+                letterSpacing: 0.8,
+                color: liq.inkSubtle,
               ),
             ),
             const Spacer(),
             Text(
-              '${sampleScans.length} ${isEn ? 'presets' : 'démos'}',
-              style: const TextStyle(
-                fontSize: 11,
+              l10n.presetsCountLabel(sampleScanPresets.length),
+              style: TextStyle(
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: LabelIqColors.mutedInk,
-                fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+                color: liq.inkSecondary,
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
               ),
             ),
           ],
         ),
         const SizedBox(height: 10),
         ...sampleScanPresets.map(
-          (SampleScanPreset preset) => _buildScenarioCard(preset, isEn),
+          (SampleScanPreset preset) =>
+              _buildScenarioCard(context, preset, ctrl, ctrlRead, l10n, liq),
         ),
       ],
     );
   }
 
-  Widget _buildStatusRow(
-    bool isEn,
-    List<HealthProfile> activeProfiles,
-    int monitoredCount,
-  ) {
+  Widget _buildStatusRow({
+    required LabelIqController ctrl,
+    required LabelIqController ctrlRead,
+    required AppL10n l10n,
+    required LabelIqPalette liq,
+    required List<HealthProfile> activeProfiles,
+    required int monitoredCount,
+  }) {
     final String activeNames = activeProfiles.isEmpty
-        ? (isEn ? 'No active profile' : 'Aucun profil actif')
+        ? l10n.noActiveProfile
         : activeProfiles.map((HealthProfile p) => p.name).join(' · ');
 
     return Wrap(
@@ -167,14 +164,15 @@ class _ScannerScreenState extends State<ScannerScreen> {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
         InkWell(
-          onTap: widget.onOpenFamilyTab,
+          onTap: () => ctrlRead.setTabIndex(1),
           borderRadius: BorderRadius.circular(999),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: LabelIqColors.surface,
+              color: liq.surface,
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: LabelIqColors.border),
+              border: Border.all(color: liq.border),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -182,70 +180,63 @@ class _ScannerScreenState extends State<ScannerScreen> {
                 Container(
                   width: 8,
                   height: 8,
-                  decoration: const BoxDecoration(
-                    color: LabelIqColors.safeInk,
+                  decoration: BoxDecoration(
+                    color: liq.safeInk,
                     shape: BoxShape.circle,
                   ),
                 ),
                 const SizedBox(width: 8),
                 Text(
                   '$activeNames ($monitoredCount)',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: LabelIqColors.forest,
-                    fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+                    color: liq.inkPrimary,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 4),
-                const Icon(
+                Icon(
                   Icons.chevron_right_rounded,
                   size: 16,
-                  color: LabelIqColors.mutedInk,
+                  color: liq.inkSecondary,
                 ),
               ],
             ),
           ),
         ),
         InkWell(
-          onTap: widget.onToggleOffline,
+          onTap: ctrlRead.toggleOfflineMode,
           borderRadius: BorderRadius.circular(999),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
             decoration: BoxDecoration(
-              color: widget.offlineMode
-                  ? LabelIqColors.safeBg
-                  : LabelIqColors.linen,
+              color: ctrl.offlineMode ? liq.safeBg : liq.surfaceAlt,
               borderRadius: BorderRadius.circular(999),
               border: Border.all(
-                color: widget.offlineMode
-                    ? LabelIqColors.safeBorder
-                    : LabelIqColors.border,
+                color: ctrl.offlineMode ? liq.safeBorder : liq.border,
               ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Icon(
-                  widget.offlineMode
+                  ctrl.offlineMode
                       ? Icons.offline_bolt_rounded
                       : Icons.cloud_done_outlined,
                   size: 14,
-                  color: widget.offlineMode
-                      ? LabelIqColors.safeInk
-                      : LabelIqColors.mutedInk,
+                  color: ctrl.offlineMode ? liq.safeInk : liq.inkSecondary,
                 ),
                 const SizedBox(width: 5),
                 Text(
-                  widget.offlineMode
-                      ? (isEn ? 'Offline On' : 'Hors-ligne')
-                      : (isEn ? 'Online' : 'En ligne'),
+                  ctrl.offlineMode ? l10n.offlineOn : l10n.offlineOff,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: widget.offlineMode
-                        ? LabelIqColors.safeInk
-                        : LabelIqColors.mutedInk,
+                    color: ctrl.offlineMode ? liq.safeInk : liq.inkSecondary,
                   ),
                 ),
               ],
@@ -256,7 +247,11 @@ class _ScannerScreenState extends State<ScannerScreen> {
     );
   }
 
-  Widget _buildModeSwitcher(bool isEn) {
+  Widget _buildModeSwitcher(
+    AppL10n l10n,
+    LabelIqPalette liq,
+    bool disableAnimations,
+  ) {
     const List<ScanMode> modes = <ScanMode>[
       ScanMode.barcode,
       ScanMode.label,
@@ -265,9 +260,9 @@ class _ScannerScreenState extends State<ScannerScreen> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: LabelIqColors.linen,
+        color: liq.surfaceAlt,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: LabelIqColors.border),
+        border: Border.all(color: liq.border),
       ),
       child: Row(
         children: modes.map((ScanMode mode) {
@@ -276,14 +271,15 @@ class _ScannerScreenState extends State<ScannerScreen> {
             child: GestureDetector(
               onTap: () => setState(() => _mode = mode),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 140),
+                duration: disableAnimations
+                    ? Duration.zero
+                    : const Duration(milliseconds: 140),
+                constraints: const BoxConstraints(minHeight: 42),
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 decoration: BoxDecoration(
-                  color: selected ? LabelIqColors.surface : Colors.transparent,
+                  color: selected ? liq.surface : Colors.transparent,
                   borderRadius: BorderRadius.circular(10),
-                  border: selected
-                      ? Border.all(color: LabelIqColors.border)
-                      : null,
+                  border: selected ? Border.all(color: liq.border) : null,
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -291,23 +287,19 @@ class _ScannerScreenState extends State<ScannerScreen> {
                     Icon(
                       _modeIcon(mode),
                       size: 15,
-                      color: selected
-                          ? LabelIqColors.botanical
-                          : LabelIqColors.mutedInk,
+                      color: selected ? liq.brandPrimary : liq.inkSecondary,
                     ),
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        _modeLabel(mode, isEn),
+                        _modeLabel(mode, l10n),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight:
                               selected ? FontWeight.w700 : FontWeight.w500,
-                          color: selected
-                              ? LabelIqColors.forest
-                              : LabelIqColors.mutedInk,
+                          color: selected ? liq.inkPrimary : liq.inkSecondary,
                         ),
                       ),
                     ),
@@ -332,55 +324,57 @@ class _ScannerScreenState extends State<ScannerScreen> {
     }
   }
 
-  Widget _buildScannerComposerCard(bool isEn) {
+  Widget _buildScannerComposerCard(
+    BuildContext context,
+    AppL10n l10n,
+    LabelIqPalette liq,
+  ) {
     final String hint = switch (_mode) {
-      ScanMode.barcode => isEn
-          ? 'Paste barcode ingredients (e.g. Wheat flour, E1105, may contain peanuts...)'
-          : 'Collez les ingrédients du produit (ex. Farine de blé, E1105, traces d’arachide…)',
-      ScanMode.label => isEn
-          ? 'Paste food or INCI label (e.g. Aqua, Retinyl Palmitate, Parfum, Linalool...)'
-          : 'Collez une étiquette alimentaire ou INCI (ex. Aqua, Retinyl Palmitate, Parfum…)',
-      ScanMode.menu => isEn
-          ? 'Paste foreign menu text (e.g. Tempura udon, shrimp dashi, sesame oil...)'
-          : 'Collez un menu étranger (ex. Tempura udon, dashi crevette, huile de sésame…)',
+      ScanMode.barcode => l10n.hintBarcode,
+      ScanMode.label => l10n.hintLabel,
+      ScanMode.menu => l10n.hintMenu,
     };
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: LabelIqColors.surface,
+        color: liq.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: LabelIqColors.border),
+        border: Border.all(color: liq.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(_modeIcon(_mode), size: 18, color: LabelIqColors.botanical),
+              Icon(_modeIcon(_mode), size: 18, color: liq.brandPrimary),
               const SizedBox(width: 8),
-              Text(
-                isEn ? 'Live Ingredient Inspector' : 'Analyseur d’Ingrédients',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: LabelIqColors.forest,
+              Expanded(
+                child: Text(
+                  l10n.liveInspectorTitle,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: liq.inkPrimary,
+                  ),
                 ),
               ),
-              const Spacer(),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  color: LabelIqColors.linen,
+                  color: liq.surfaceAlt,
                   borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: liq.border),
                 ),
                 child: Text(
-                  'Fail-Safe ≥85%',
-                  style: const TextStyle(
-                    fontSize: 10,
+                  l10n.failSafeBadge,
+                  style: TextStyle(
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: LabelIqColors.mutedInk,
-                    fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+                    color: liq.inkSecondary,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
                   ),
                 ),
               ),
@@ -390,9 +384,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
           TextField(
             controller: _productController,
             decoration: InputDecoration(
-              hintText: isEn
-                  ? 'Product or dish name (optional)'
-                  : 'Nom du produit ou plat (optionnel)',
+              hintText: l10n.productNameHint,
               isDense: true,
             ),
           ),
@@ -414,38 +406,39 @@ class _ScannerScreenState extends State<ScannerScreen> {
                   onTap: () =>
                       setState(() => _simulateLowOcr = !_simulateLowOcr),
                   borderRadius: BorderRadius.circular(8),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Icon(
-                        _simulateLowOcr
-                            ? Icons.check_box_rounded
-                            : Icons.check_box_outline_blank_rounded,
-                        size: 18,
-                        color: _simulateLowOcr
-                            ? LabelIqColors.amberInk
-                            : LabelIqColors.subtleInk,
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          isEn
-                              ? 'Test blurry OCR (68%)'
-                              : 'Tester OCR flou (68 %)',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: LabelIqColors.mutedInk,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(
+                          _simulateLowOcr
+                              ? Icons.check_box_rounded
+                              : Icons.check_box_outline_blank_rounded,
+                          size: 18,
+                          color: _simulateLowOcr
+                              ? liq.amberInk
+                              : liq.inkSubtle,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            l10n.testLowOcrLabel,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: liq.inkSecondary,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
               FilledButton.icon(
-                onPressed: _runCustomScan,
+                onPressed: () => _runCustomScan(context),
                 icon: const Icon(Icons.shield_outlined, size: 17),
-                label: Text(isEn ? 'Analyze' : 'Analyser'),
+                label: Text(l10n.analyzeCta),
               ),
             ],
           ),
@@ -454,41 +447,51 @@ class _ScannerScreenState extends State<ScannerScreen> {
     );
   }
 
-  Widget _buildScenarioCard(SampleScanPreset preset, bool isEn) {
-    final ScanResult liveResult = preset.evaluateFor(widget.profiles);
+  Widget _buildScenarioCard(
+    BuildContext context,
+    SampleScanPreset preset,
+    LabelIqController ctrl,
+    LabelIqController ctrlRead,
+    AppL10n l10n,
+    LabelIqPalette liq,
+  ) {
+    final ScanResult liveResult = preset.evaluateFor(ctrl.profiles);
     final Color badgeBg;
     final Color badgeInk;
     final String badgeLabel;
     switch (liveResult.overallVerdict) {
       case VerdictLevel.safe:
-        badgeBg = LabelIqColors.safeBg;
-        badgeInk = LabelIqColors.safeInk;
-        badgeLabel = isEn ? 'SAFE' : 'SÛR';
+        badgeBg = liq.safeBg;
+        badgeInk = liq.safeInk;
+        badgeLabel = l10n.verdictSafeTag;
       case VerdictLevel.caution:
-        badgeBg = LabelIqColors.amberBg;
-        badgeInk = LabelIqColors.amberInk;
-        badgeLabel = isEn ? 'CAUTION' : 'PRUDENCE';
+        badgeBg = liq.amberBg;
+        badgeInk = liq.amberInk;
+        badgeLabel = l10n.verdictCautionTag;
       case VerdictLevel.danger:
-        badgeBg = LabelIqColors.dangerBg;
-        badgeInk = LabelIqColors.dangerInk;
-        badgeLabel = isEn ? 'DANGER' : 'DANGER';
+        badgeBg = liq.dangerBg;
+        badgeInk = liq.dangerInk;
+        badgeLabel = l10n.verdictDangerTag;
       case VerdictLevel.unverified:
-        badgeBg = LabelIqColors.amberBg;
-        badgeInk = LabelIqColors.amberInk;
-        badgeLabel = isEn ? 'CHECK' : 'INCERTAIN';
+        badgeBg = liq.amberBg;
+        badgeInk = liq.amberInk;
+        badgeLabel = l10n.verdictUnverifiedTag;
     }
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: InkWell(
-        onTap: () => widget.onScanCompleted(liveResult),
+        onTap: () {
+          ctrlRead.recordScanResult(liveResult);
+          showVerdictSheet(context, liveResult);
+        },
         borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: LabelIqColors.surface,
+            color: liq.surface,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: LabelIqColors.border),
+            border: Border.all(color: liq.border),
           ),
           child: Row(
             children: <Widget>[
@@ -496,14 +499,14 @@ class _ScannerScreenState extends State<ScannerScreen> {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: LabelIqColors.linen,
+                  color: liq.surfaceAlt,
                   borderRadius: BorderRadius.circular(11),
-                  border: Border.all(color: LabelIqColors.border),
+                  border: Border.all(color: liq.border),
                 ),
                 child: Icon(
                   _modeIcon(preset.mode),
                   size: 20,
-                  color: LabelIqColors.botanical,
+                  color: liq.brandPrimary,
                 ),
               ),
               const SizedBox(width: 12),
@@ -513,18 +516,18 @@ class _ScannerScreenState extends State<ScannerScreen> {
                   children: <Widget>[
                     Text(
                       preset.title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: LabelIqColors.forest,
+                        color: liq.inkPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       preset.subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: LabelIqColors.mutedInk,
+                        color: liq.inkSecondary,
                       ),
                     ),
                   ],
@@ -532,17 +535,18 @@ class _ScannerScreenState extends State<ScannerScreen> {
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: badgeBg,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  badgeLabel,
+                  badgeLabel.toUpperCase(),
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 12,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 0.4,
+                    letterSpacing: 0.3,
                     color: badgeInk,
                   ),
                 ),

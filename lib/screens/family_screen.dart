@@ -1,33 +1,20 @@
 import 'package:flutter/material.dart';
 
+import '../core/l10n/app_l10n.dart';
+import '../core/state/labeliq_controller.dart';
+import '../core/theme/labeliq_theme.dart';
 import '../data/allergen_db.dart';
 import '../models/labeliq_models.dart';
-import '../services/safety_engine.dart';
-import '../theme/labeliq_theme.dart';
+import 'verdict_sheet.dart';
 
 enum _HistoryFilter { all, danger, caution, safe }
 
 /// Family multi-profile simultaneous protection manager, restaurant allergy
 /// card launcher, and filterable scan history.
+///
+/// Consumes [LabelIqScope] and [LabelIqPalette] directly without prop-drilling.
 class FamilyScreen extends StatefulWidget {
-  const FamilyScreen({
-    super.key,
-    required this.profiles,
-    required this.history,
-    required this.isEn,
-    required this.onToggleProfile,
-    required this.onAddProfile,
-    required this.onOpenAllergyCard,
-    required this.onSelectScan,
-  });
-
-  final List<HealthProfile> profiles;
-  final List<ScanResult> history;
-  final bool isEn;
-  final ValueChanged<String> onToggleProfile;
-  final ValueChanged<HealthProfile> onAddProfile;
-  final VoidCallback onOpenAllergyCard;
-  final ValueChanged<ScanResult> onSelectScan;
+  const FamilyScreen({super.key});
 
   @override
   State<FamilyScreen> createState() => _FamilyScreenState();
@@ -36,16 +23,16 @@ class FamilyScreen extends StatefulWidget {
 class _FamilyScreenState extends State<FamilyScreen> {
   _HistoryFilter _filter = _HistoryFilter.all;
 
-  List<ScanResult> _filteredHistory() {
+  List<ScanResult> _filteredHistory(List<ScanResult> history) {
     switch (_filter) {
       case _HistoryFilter.all:
-        return widget.history;
+        return history;
       case _HistoryFilter.danger:
-        return widget.history
+        return history
             .where((ScanResult r) => r.overallVerdict == VerdictLevel.danger)
             .toList(growable: false);
       case _HistoryFilter.caution:
-        return widget.history
+        return history
             .where(
               (ScanResult r) =>
                   r.overallVerdict == VerdictLevel.caution ||
@@ -53,14 +40,17 @@ class _FamilyScreenState extends State<FamilyScreen> {
             )
             .toList(growable: false);
       case _HistoryFilter.safe:
-        return widget.history
+        return history
             .where((ScanResult r) => r.overallVerdict == VerdictLevel.safe)
             .toList(growable: false);
     }
   }
 
   Future<void> _showAddMemberDialog(BuildContext context) async {
-    final bool isEn = widget.isEn;
+    final LabelIqController ctrlRead = context.labelIqRead;
+    final AppL10n l10n = ctrlRead.l10n;
+    final LabelIqPalette liq = context.liq;
+
     final TextEditingController nameCtrl = TextEditingController();
     final TextEditingController relationCtrl = TextEditingController();
     final Set<String> selectedAllergens = <String>{};
@@ -74,10 +64,11 @@ class _FamilyScreenState extends State<FamilyScreen> {
           builder: (BuildContext ctx, StateSetter setModalState) {
             return AlertDialog(
               title: Text(
-                isEn ? 'Add Family Member' : 'Ajouter un Membre',
-                style: const TextStyle(
+                l10n.addMemberTitle,
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
+                  color: liq.inkPrimary,
                 ),
               ),
               content: SizedBox(
@@ -90,25 +81,25 @@ class _FamilyScreenState extends State<FamilyScreen> {
                       TextField(
                         controller: nameCtrl,
                         decoration: InputDecoration(
-                          labelText: isEn ? 'Name' : 'Prénom',
-                          hintText: isEn ? 'e.g. Maya' : 'ex. Maya',
+                          labelText: l10n.memberNameLabel,
+                          hintText: l10n.memberNameHint,
                         ),
                       ),
                       const SizedBox(height: 10),
                       TextField(
                         controller: relationCtrl,
                         decoration: InputDecoration(
-                          labelText: isEn ? 'Role / Relation' : 'Lien',
-                          hintText: isEn ? 'e.g. Daughter · 4 yrs' : 'ex. Fille · 4 ans',
+                          labelText: l10n.memberRelationLabel,
+                          hintText: l10n.memberRelationHint,
                         ),
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        isEn ? 'Allergens' : 'Allergènes',
-                        style: const TextStyle(
+                        l10n.allergensLabel,
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: LabelIqColors.mutedInk,
+                          color: liq.inkSecondary,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -135,11 +126,11 @@ class _FamilyScreenState extends State<FamilyScreen> {
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        isEn ? 'Conditions' : 'Conditions',
-                        style: const TextStyle(
+                        l10n.conditionsLabel,
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: LabelIqColors.mutedInk,
+                          color: liq.inkSecondary,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -168,10 +159,11 @@ class _FamilyScreenState extends State<FamilyScreen> {
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         title: Text(
-                          isEn ? 'Strict Trace Mode' : 'Traces strictes',
-                          style: const TextStyle(
+                          l10n.strictTraceModeLabel,
+                          style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
+                            color: liq.inkPrimary,
                           ),
                         ),
                         value: strictTraces,
@@ -185,7 +177,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
               actions: <Widget>[
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: Text(isEn ? 'Cancel' : 'Annuler'),
+                  child: Text(l10n.cancelCta),
                 ),
                 FilledButton(
                   onPressed: () {
@@ -198,7 +190,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                         id: 'profile_${DateTime.now().microsecondsSinceEpoch}',
                         name: name,
                         relation: relationCtrl.text.trim().isEmpty
-                            ? (isEn ? 'Family Member' : 'Membre Famille')
+                            ? l10n.defaultMemberRelation
                             : relationCtrl.text.trim(),
                         active: true,
                         allergens: selectedAllergens.toList(growable: false),
@@ -207,7 +199,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                       ),
                     );
                   },
-                  child: Text(isEn ? 'Add' : 'Ajouter'),
+                  child: Text(l10n.saveCta),
                 ),
               ],
             );
@@ -220,16 +212,19 @@ class _FamilyScreenState extends State<FamilyScreen> {
     relationCtrl.dispose();
 
     if (created != null) {
-      widget.onAddProfile(created);
+      ctrlRead.addProfile(created);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final bool isEn = widget.isEn;
-    final int monitored =
-        LabelIqSafetyEngine.countMonitoredSubstances(widget.profiles);
-    final List<ScanResult> filtered = _filteredHistory();
+    final LabelIqController ctrl = context.labelIq;
+    final LabelIqController ctrlRead = context.labelIqRead;
+    final AppL10n l10n = ctrl.l10n;
+    final LabelIqPalette liq = context.liq;
+
+    final int monitored = ctrl.monitoredSubstancesCount;
+    final List<ScanResult> filtered = _filteredHistory(ctrl.history);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
@@ -242,23 +237,23 @@ class _FamilyScreenState extends State<FamilyScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    isEn ? 'Family Shield' : 'Bouclier Famille',
-                    style: const TextStyle(
+                    l10n.familyTitle,
+                    style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -0.5,
-                      color: LabelIqColors.forest,
+                      color: liq.inkPrimary,
                     ),
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    isEn
-                        ? '$monitored monitored substances evaluated simultaneously.'
-                        : '$monitored substances surveillées simultanément.',
-                    style: const TextStyle(
+                    l10n.monitoredCountLabel(monitored),
+                    style: TextStyle(
                       fontSize: 13,
-                      color: LabelIqColors.mutedInk,
-                      fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+                      color: liq.inkSecondary,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
                     ),
                   ),
                 ],
@@ -267,53 +262,61 @@ class _FamilyScreenState extends State<FamilyScreen> {
             OutlinedButton.icon(
               onPressed: () => _showAddMemberDialog(context),
               icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
-              label: Text(isEn ? 'Add' : 'Ajouter'),
+              label: Text(l10n.addCta),
             ),
           ],
         ),
         const SizedBox(height: 14),
-        ...widget.profiles.map((HealthProfile p) => _buildProfileCard(p, isEn)),
+        ...ctrl.profiles.map(
+          (HealthProfile p) => _buildProfileCard(p, ctrlRead, l10n, liq),
+        ),
         const SizedBox(height: 8),
-        _buildAllergyCardBanner(isEn),
+        _buildAllergyCardBanner(context, ctrlRead, l10n, liq),
         const SizedBox(height: 22),
         Text(
-          isEn ? 'SCAN HISTORY' : 'HISTORIQUE DES SCANS',
-          style: const TextStyle(
-            fontSize: 11,
+          l10n.scanHistoryEyebrow,
+          style: TextStyle(
+            fontSize: 12,
             fontWeight: FontWeight.w700,
-            letterSpacing: 0.9,
-            color: LabelIqColors.subtleInk,
+            letterSpacing: 0.8,
+            color: liq.inkSubtle,
           ),
         ),
         const SizedBox(height: 10),
-        _buildFilterChips(isEn),
+        _buildFilterChips(l10n, liq),
         const SizedBox(height: 12),
         if (filtered.isEmpty)
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: LabelIqColors.surface,
+              color: liq.surface,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: LabelIqColors.border),
+              border: Border.all(color: liq.border),
             ),
             child: Text(
-              isEn
-                  ? 'No scans match this filter yet.'
-                  : 'Aucun scan ne correspond à ce filtre.',
+              l10n.emptyHistoryFiltered,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: LabelIqColors.mutedInk),
+              style: TextStyle(fontSize: 13, color: liq.inkSecondary),
             ),
           )
         else
-          ...filtered.map((ScanResult scan) => _buildHistoryTile(scan, isEn)),
+          ...filtered.map(
+            (ScanResult scan) => _buildHistoryTile(context, scan, l10n, liq),
+          ),
       ],
     );
   }
 
-  Widget _buildProfileCard(HealthProfile profile, bool isEn) {
+  Widget _buildProfileCard(
+    HealthProfile profile,
+    LabelIqController ctrlRead,
+    AppL10n l10n,
+    LabelIqPalette liq,
+  ) {
     final List<String> tags = <String>[
       ...profile.allergens.map((String id) => ruleDefinitionById[id]?.label ?? id),
-      ...profile.conditions.map((String id) => ruleDefinitionById[id]?.label ?? id),
+      ...profile.conditions
+          .map((String id) => ruleDefinitionById[id]?.label ?? id),
       ...profile.skinSensitivities
           .map((String id) => ruleDefinitionById[id]?.label ?? id),
       ...profile.medications
@@ -324,10 +327,10 @@ class _FamilyScreenState extends State<FamilyScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: profile.active ? LabelIqColors.surface : LabelIqColors.linen,
+        color: profile.active ? liq.surface : liq.surfaceAlt,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: profile.active ? LabelIqColors.botanical : LabelIqColors.border,
+          color: profile.active ? liq.brandPrimary : liq.border,
         ),
       ),
       child: Column(
@@ -337,15 +340,15 @@ class _FamilyScreenState extends State<FamilyScreen> {
             children: <Widget>[
               CircleAvatar(
                 radius: 18,
-                backgroundColor: profile.active
-                    ? LabelIqColors.botanical
-                    : LabelIqColors.strongBorder,
+                backgroundColor:
+                    profile.active ? liq.brandPrimary : liq.strongBorder,
                 child: Text(
                   profile.name.isNotEmpty ? profile.name[0].toUpperCase() : '?',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                    color:
+                        profile.active ? liq.onBrandPrimary : liq.inkPrimary,
                   ),
                 ),
               ),
@@ -356,17 +359,17 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   children: <Widget>[
                     Text(
                       profile.name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: LabelIqColors.forest,
+                        color: liq.inkPrimary,
                       ),
                     ),
                     Text(
                       profile.relation,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: LabelIqColors.mutedInk,
+                        color: liq.inkSecondary,
                       ),
                     ),
                   ],
@@ -374,7 +377,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
               ),
               Switch(
                 value: profile.active,
-                onChanged: (_) => widget.onToggleProfile(profile.id),
+                onChanged: (_) => ctrlRead.toggleProfileActive(profile.id),
               ),
             ],
           ),
@@ -389,16 +392,16 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                     decoration: BoxDecoration(
-                      color: LabelIqColors.linen,
+                      color: liq.surfaceAlt,
                       borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: LabelIqColors.border),
+                      border: Border.all(color: liq.border),
                     ),
                     child: Text(
                       tag,
-                      style: const TextStyle(
-                        fontSize: 11,
+                      style: TextStyle(
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: LabelIqColors.forest,
+                        color: liq.inkPrimary,
                       ),
                     ),
                   ),
@@ -408,16 +411,16 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                     decoration: BoxDecoration(
-                      color: LabelIqColors.dangerBg,
+                      color: liq.dangerBg,
                       borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: LabelIqColors.dangerBorder),
+                      border: Border.all(color: liq.dangerBorder),
                     ),
                     child: Text(
-                      isEn ? 'Strict Traces' : 'Traces Strictes',
-                      style: const TextStyle(
-                        fontSize: 11,
+                      l10n.strictTracesBadge,
+                      style: TextStyle(
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: LabelIqColors.dangerInk,
+                        color: liq.dangerInk,
                       ),
                     ),
                   ),
@@ -429,37 +432,46 @@ class _FamilyScreenState extends State<FamilyScreen> {
     );
   }
 
-  Widget _buildAllergyCardBanner(bool isEn) {
+  Widget _buildAllergyCardBanner(
+    BuildContext context,
+    LabelIqController ctrlRead,
+    AppL10n l10n,
+    LabelIqPalette liq,
+  ) {
+    final bool isDark = liq.brightness == Brightness.dark;
+    final Color bannerBg = isDark ? liq.surfaceAlt : liq.inkPrimary;
+    final Color bannerTitle = isDark ? liq.inkPrimary : liq.canvas;
+    final Color bannerSub = isDark ? liq.inkSecondary : liq.safeBg;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: LabelIqColors.forest,
+        color: bannerBg,
         borderRadius: BorderRadius.circular(16),
+        border: isDark ? Border.all(color: liq.border) : null,
       ),
       child: Row(
         children: <Widget>[
-          const Icon(Icons.translate_rounded, color: LabelIqColors.safeBg, size: 24),
+          Icon(Icons.translate_rounded, color: bannerSub, size: 24),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  isEn ? 'Restaurant Allergy Card' : 'Carte Allergies Restaurant',
-                  style: const TextStyle(
+                  l10n.allergyCardBannerTitle,
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                    color: bannerTitle,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  isEn
-                      ? 'Show waiters in FR, EN, JA, ES, DE.'
-                      : 'À montrer au serveur en FR, EN, JA, ES, DE.',
-                  style: const TextStyle(
+                  l10n.allergyCardBannerSubtitle,
+                  style: TextStyle(
                     fontSize: 12,
-                    color: Color(0xFFC1D0C8),
+                    color: bannerSub,
                   ),
                 ),
               ],
@@ -467,25 +479,26 @@ class _FamilyScreenState extends State<FamilyScreen> {
           ),
           const SizedBox(width: 8),
           FilledButton(
-            onPressed: widget.onOpenAllergyCard,
+            onPressed: () =>
+                showAllergyCardDialog(context, ctrlRead.profiles),
             style: FilledButton.styleFrom(
-              backgroundColor: LabelIqColors.safeBg,
-              foregroundColor: LabelIqColors.forest,
+              backgroundColor: isDark ? liq.brandPrimary : liq.safeBg,
+              foregroundColor: isDark ? liq.onBrandPrimary : liq.inkPrimary,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             ),
-            child: Text(isEn ? 'Open' : 'Ouvrir'),
+            child: Text(l10n.openCta),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildFilterChips(bool isEn) {
+  Widget _buildFilterChips(AppL10n l10n, LabelIqPalette liq) {
     final List<(_HistoryFilter, String)> items = <(_HistoryFilter, String)>[
-      (_HistoryFilter.all, isEn ? 'All' : 'Tous'),
-      (_HistoryFilter.danger, 'Danger'),
-      (_HistoryFilter.caution, isEn ? 'Caution' : 'Prudence'),
-      (_HistoryFilter.safe, isEn ? 'Safe' : 'Sûr'),
+      (_HistoryFilter.all, l10n.filterAll),
+      (_HistoryFilter.danger, l10n.filterDanger),
+      (_HistoryFilter.caution, l10n.filterCaution),
+      (_HistoryFilter.safe, l10n.filterSafe),
     ];
     return Wrap(
       spacing: 8,
@@ -496,51 +509,56 @@ class _FamilyScreenState extends State<FamilyScreen> {
           label: Text(item.$2),
           selected: selected,
           onSelected: (_) => setState(() => _filter = item.$1),
-          selectedColor: LabelIqColors.botanical,
+          selectedColor: liq.brandPrimary,
           labelStyle: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: selected ? Colors.white : LabelIqColors.forest,
+            color: selected ? liq.onBrandPrimary : liq.inkPrimary,
           ),
         );
       }).toList(growable: false),
     );
   }
 
-  Widget _buildHistoryTile(ScanResult scan, bool isEn) {
+  Widget _buildHistoryTile(
+    BuildContext context,
+    ScanResult scan,
+    AppL10n l10n,
+    LabelIqPalette liq,
+  ) {
     final Color bg;
     final Color ink;
     final String tag;
     switch (scan.overallVerdict) {
       case VerdictLevel.safe:
-        bg = LabelIqColors.safeBg;
-        ink = LabelIqColors.safeInk;
-        tag = isEn ? 'SAFE' : 'SÛR';
+        bg = liq.safeBg;
+        ink = liq.safeInk;
+        tag = l10n.verdictSafeTag;
       case VerdictLevel.caution:
-        bg = LabelIqColors.amberBg;
-        ink = LabelIqColors.amberInk;
-        tag = isEn ? 'CAUTION' : 'PRUDENCE';
+        bg = liq.amberBg;
+        ink = liq.amberInk;
+        tag = l10n.verdictCautionTag;
       case VerdictLevel.danger:
-        bg = LabelIqColors.dangerBg;
-        ink = LabelIqColors.dangerInk;
-        tag = 'DANGER';
+        bg = liq.dangerBg;
+        ink = liq.dangerInk;
+        tag = l10n.verdictDangerTag;
       case VerdictLevel.unverified:
-        bg = LabelIqColors.amberBg;
-        ink = LabelIqColors.amberInk;
-        tag = isEn ? 'CHECK' : 'INCERTAIN';
+        bg = liq.amberBg;
+        ink = liq.amberInk;
+        tag = l10n.verdictUnverifiedTag;
     }
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: InkWell(
-        onTap: () => widget.onSelectScan(scan),
+        onTap: () => showVerdictSheet(context, scan),
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: LabelIqColors.surface,
+            color: liq.surface,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: LabelIqColors.border),
+            border: Border.all(color: liq.border),
           ),
           child: Row(
             children: <Widget>[
@@ -550,18 +568,18 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   children: <Widget>[
                     Text(
                       scan.productName,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: LabelIqColors.forest,
+                        color: liq.inkPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '${scan.brand} · ${scan.detectedLang}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: LabelIqColors.mutedInk,
+                        color: liq.inkSecondary,
                       ),
                     ),
                   ],
@@ -569,15 +587,16 @@ class _FamilyScreenState extends State<FamilyScreen> {
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: bg,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  tag,
+                  tag.toUpperCase(),
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 12,
                     fontWeight: FontWeight.w800,
                     color: ink,
                   ),
