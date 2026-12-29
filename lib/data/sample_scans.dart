@@ -44,6 +44,19 @@ const List<HealthProfile> defaultFamilyProfiles = <HealthProfile>[
   ),
 ];
 
+/// Individual dish definition attached to a [ScanMode.menu] demo preset.
+class SampleMenuDish {
+  const SampleMenuDish({
+    required this.dishName,
+    required this.rawText,
+    this.translatedText,
+  });
+
+  final String dishName;
+  final String rawText;
+  final String? translatedText;
+}
+
 /// Reusable demo scan input preset that can be re-evaluated dynamically
 /// against any modified set of family [HealthProfile]s.
 class SampleScanPreset {
@@ -61,6 +74,7 @@ class SampleScanPreset {
     required this.ocrConfidence,
     required this.alternatives,
     required this.source,
+    this.menuDishes = const <SampleMenuDish>[],
   });
 
   final String id;
@@ -76,9 +90,10 @@ class SampleScanPreset {
   final double ocrConfidence;
   final List<SafeAlternative> alternatives;
   final String source;
+  final List<SampleMenuDish> menuDishes;
 
   ScanResult evaluateFor(List<HealthProfile> profiles) {
-    return LabelIqSafetyEngine.evaluateIngredients(
+    final ScanResult base = LabelIqSafetyEngine.evaluateIngredients(
       id: id,
       mode: mode,
       productName: productName,
@@ -92,6 +107,40 @@ class SampleScanPreset {
       alternatives: alternatives,
       source: source,
     );
+
+    if (menuDishes.isEmpty) {
+      return base;
+    }
+
+    final List<MenuDishVerdict> evaluatedDishes = menuDishes.map((
+      SampleMenuDish dish,
+    ) {
+      final ScanResult dishScan = LabelIqSafetyEngine.evaluateIngredients(
+        id: '${id}_${dish.dishName}',
+        mode: ScanMode.menu,
+        productName: dish.dishName,
+        brand: brand,
+        category: category,
+        detectedLang: detectedLang,
+        rawText: dish.rawText,
+        translatedText: dish.translatedText,
+        ocrConfidence: ocrConfidence,
+        profiles: profiles,
+        source: source,
+      );
+      return MenuDishVerdict(
+        dishName: dish.dishName,
+        rawText: dish.rawText,
+        translatedText: dish.translatedText,
+        ingredients: dishScan.ingredients,
+        verdict: dishScan.overallVerdict,
+        profileVerdicts: dishScan.profileVerdicts,
+      );
+    }).toList(growable: false);
+
+    return base.copyWith(
+      menuDishes: List<MenuDishVerdict>.unmodifiable(evaluatedDishes),
+    );
   }
 }
 
@@ -101,7 +150,7 @@ const List<SampleScanPreset> sampleScanPresets = <SampleScanPreset>[
   SampleScanPreset(
     id: 'demo_tokyo_menu',
     title: 'Tokyo Japanese Menu',
-    subtitle: 'Menu OCR · Tempura & Dashi Udon',
+    subtitle: 'Menu OCR · 4 Dishes (2 Safe · 2 Risk)',
     mode: ScanMode.menu,
     productName: 'Tempura & Kitsune Udon Set',
     brand: 'Shinjuku Ramen-Tei (Tokyo)',
@@ -112,6 +161,32 @@ const List<SampleScanPreset> sampleScanPresets = <SampleScanPreset>[
     translatedText:
         'Wheat flour udon, tempura batter (egg), shrimp dashi broth, soy sauce, sesame oil. May contain: peanuts, crustaceans.',
     ocrConfidence: 0.91,
+    menuDishes: <SampleMenuDish>[
+      SampleMenuDish(
+        dishName: 'Tempura & Kitsune Udon',
+        rawText: '天ぷらうどん：小麦粉、卵衣（たまご）、海老出汁（だし）、醤油',
+        translatedText:
+            'Wheat flour udon, tempura batter (egg), shrimp dashi broth, soy sauce.',
+      ),
+      SampleMenuDish(
+        dishName: 'Tantanmen Sesame & Peanut Ramen',
+        rawText:
+            '担々麺：小麦麺、ごま油、醤油。アレルゲン注意：落花生（ピーナッツ）を含む製品と共通の設備で製造。',
+        translatedText:
+            'Wheat noodles, sesame oil, soy sauce. May contain traces of peanuts.',
+      ),
+      SampleMenuDish(
+        dishName: 'Shio Onigiri (Salted Rice Ball)',
+        rawText: '塩おにぎり：国産白米、海塩、焼き海苔',
+        translatedText: 'Steamed Japanese rice, sea salt, roasted nori seaweed.',
+      ),
+      SampleMenuDish(
+        dishName: 'Yakitori Shio (Salt-Grilled Chicken)',
+        rawText: '焼き鳥（塩）：鶏もも肉、海塩、長ねぎ',
+        translatedText:
+            'Salt-grilled chicken thigh, sea salt, charred scallion.',
+      ),
+    ],
     alternatives: <SafeAlternative>[
       SafeAlternative(
         name: 'Shio Onigiri (Salted Rice Ball)',

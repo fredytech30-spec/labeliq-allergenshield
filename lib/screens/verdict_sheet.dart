@@ -99,6 +99,7 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
   late final Animation<double> _contentOpacity;
   late final Animation<Offset> _contentSlide;
   bool _choreographyInitialized = false;
+  final Set<int> _expandedDishIndices = <int>{};
 
   @override
   void initState() {
@@ -153,6 +154,7 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.result.id != widget.result.id ||
         oldWidget.result.overallVerdict != widget.result.overallVerdict) {
+      _expandedDishIndices.clear();
       unawaited(triggerVerdictHaptic(widget.result.overallVerdict));
       if (MediaQuery.disableAnimationsOf(context)) {
         _revealController.duration = Duration.zero;
@@ -225,6 +227,15 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
                       _buildProductMetaCard(l10n, liq),
                       const SizedBox(height: 16),
                       _buildFamilyBreakdown(l10n, liq),
+                      if (result.menuDishes.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 18),
+                        _buildMenuDishBreakdown(
+                          context,
+                          l10n,
+                          liq,
+                          MediaQuery.disableAnimationsOf(context),
+                        ),
+                      ],
                       if (allTriggers.isNotEmpty) ...<Widget>[
                         const SizedBox(height: 18),
                         _sectionEyebrow(
@@ -481,6 +492,273 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
         ),
       ],
     );
+  }
+
+  Widget _buildMenuDishBreakdown(
+    BuildContext context,
+    AppL10n l10n,
+    LabelIqPalette liq,
+    bool disableAnimations,
+  ) {
+    final List<MenuDishVerdict> dishes = widget.result.menuDishes;
+    final int safeCount = dishes
+        .where((MenuDishVerdict d) => d.verdict == VerdictLevel.safe)
+        .length;
+    final Duration animDuration =
+        disableAnimations ? Duration.zero : const Duration(milliseconds: 190);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: _sectionEyebrow(
+                l10n.menuDishesEyebrow,
+                liq,
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: safeCount > 0 ? liq.safeBg : liq.dangerBg,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: safeCount > 0 ? liq.safeBorder : liq.dangerBorder,
+                ),
+              ),
+              child: Text(
+                '$safeCount/${dishes.length} ${l10n.verdictSafeTag}',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: safeCount > 0 ? liq.safeInk : liq.dangerInk,
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        ...dishes.asMap().entries.map((MapEntry<int, MenuDishVerdict> entry) {
+          final int index = entry.key;
+          final MenuDishVerdict dish = entry.value;
+          final _VerdictPalette p = _paletteFor(dish.verdict, l10n, liq);
+          final bool expanded = _expandedDishIndices.contains(index);
+          final String previewText =
+              (dish.translatedText != null && dish.translatedText!.isNotEmpty)
+                  ? dish.translatedText!
+                  : dish.rawText;
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: InkWell(
+              key: ValueKey<String>('menu_dish_card_$index'),
+              onTap: () {
+                unawaited(HapticFeedback.selectionClick());
+                setState(() {
+                  if (expanded) {
+                    _expandedDishIndices.remove(index);
+                  } else {
+                    _expandedDishIndices.add(index);
+                  }
+                });
+              },
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 52),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: liq.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: p.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        VerdictGeometryBadge(
+                          level: dish.verdict,
+                          fillColor: p.ink,
+                          iconColor: liq.onBrandPrimary,
+                          size: 32,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            dish.dishName,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: liq.inkPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: p.bg,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: p.border),
+                          ),
+                          child: Text(
+                            p.shortTag.toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: p.ink,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          expanded
+                              ? Icons.expand_less_rounded
+                              : Icons.expand_more_rounded,
+                          size: 20,
+                          color: liq.inkSecondary,
+                        ),
+                      ],
+                    ),
+                    if (previewText.trim().isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 8),
+                      Text(
+                        previewText,
+                        maxLines: expanded ? 6 : 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.4,
+                          color: liq.inkSecondary,
+                        ),
+                      ),
+                    ],
+                    if (dish.triggers.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: dish.profileVerdicts
+                            .expand(
+                              (ProfileVerdict pv) => pv.triggers.map(
+                                (TriggeredRule tr) => Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: p.bg,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: p.border),
+                                  ),
+                                  child: Text(
+                                    '${pv.profileName}: ${tr.label} (${tr.matchedIngredient})',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: p.ink,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            )
+                            .toList(growable: false),
+                      ),
+                    ],
+                    _buildDishExpandedDetails(
+                      dish: dish,
+                      expanded: expanded,
+                      disableAnimations: disableAnimations,
+                      animDuration: animDuration,
+                      l10n: l10n,
+                      liq: liq,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildDishExpandedDetails({
+    required MenuDishVerdict dish,
+    required bool expanded,
+    required bool disableAnimations,
+    required Duration animDuration,
+    required AppL10n l10n,
+    required LabelIqPalette liq,
+  }) {
+    final Widget expandableContent = expanded
+        ? Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Divider(),
+                if (dish.rawText.trim().isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 6),
+                  Text(
+                    dish.rawText,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: liq.inkSecondary,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+                if (dish.profileVerdicts.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: dish.profileVerdicts.map((ProfileVerdict pv) {
+                      final _VerdictPalette mp =
+                          _paletteFor(pv.verdict, l10n, liq);
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: mp.bg,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: mp.border),
+                        ),
+                        child: Text(
+                          '${pv.profileName} · ${mp.shortTag}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: mp.ink,
+                          ),
+                        ),
+                      );
+                    }).toList(growable: false),
+                  ),
+                ],
+              ],
+            ),
+          )
+        : const SizedBox.shrink();
+
+    return disableAnimations
+        ? expandableContent
+        : AnimatedSize(
+            duration: animDuration,
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topLeft,
+            child: expandableContent,
+          );
   }
 
   Widget _buildTriggerCard(
@@ -1050,11 +1328,13 @@ class VerdictGeometryBadge extends StatelessWidget {
     required this.level,
     required this.fillColor,
     required this.iconColor,
+    this.size = 48.0,
   });
 
   final VerdictLevel level;
   final Color fillColor;
   final Color iconColor;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -1075,24 +1355,24 @@ class VerdictGeometryBadge extends StatelessWidget {
         icon = Icons.close_rounded;
     }
 
+    final double scale = size / 48.0;
+    final bool isTriangle =
+        level == VerdictLevel.caution || level == VerdictLevel.unverified;
+
     return SizedBox(
-      width: 48,
-      height: 48,
+      width: size,
+      height: size,
       child: CustomPaint(
         painter: painter,
         child: Center(
           child: Padding(
-            padding: level == VerdictLevel.caution ||
-                    level == VerdictLevel.unverified
-                ? const EdgeInsets.only(top: 8)
+            padding: isTriangle
+                ? EdgeInsets.only(top: 8 * scale)
                 : EdgeInsets.zero,
             child: Icon(
               icon,
               color: iconColor,
-              size: level == VerdictLevel.caution ||
-                      level == VerdictLevel.unverified
-                  ? 21
-                  : 24,
+              size: (isTriangle ? 21 : 24) * scale,
             ),
           ),
         ),
