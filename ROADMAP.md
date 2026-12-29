@@ -17,8 +17,8 @@
 - [ ] [P3-UX] Ajouter la carte **Menu Dish-by-Dish Breakdown** dans `verdict_sheet.dart` et enrichir le preset Tokyo Menu (4 plats : 2 sûrs, 2 à risque) — `lib/screens/verdict_sheet.dart`, `lib/data/sample_scans.dart`
 - [ ] [P3-UX] Ajouter le bottom sheet interactif **E-Number Quick Lookup** au tap sur toute puce `E\d{3,4}` — `lib/widgets/e_number_inspector_sheet.dart`, `lib/screens/verdict_sheet.dart`
 - [x] [P3-UX] Construire l'onglet **Safe Pantry** (favoris VERTS vérifiés, réévaluation dynamique si un profil change, partage presse-papiers) — `lib/screens/pantry_screen.dart`, `lib/main.dart`, `lib/screens/verdict_sheet.dart`
-- [ ] [P3-UX] Ajouter l'éditeur de **Custom Blacklist Rules** par membre dans `family_screen.dart` — `lib/widgets/custom_blacklist_sheet.dart`, `lib/screens/family_screen.dart`
+- [x] [P3-UX] Ajouter l'éditeur de **Custom Blacklist Rules** par membre dans `family_screen.dart` — `lib/widgets/custom_blacklist_sheet.dart`, `lib/screens/family_screen.dart`
 - [x] [P3-UX] Ajouter la carte **Weekly Serenity Telemetry** (`CustomPainter` 7 jours) et le bandeau **Recall & Reformulation Alert** — `lib/widgets/weekly_serenity_card.dart`, `lib/widgets/recall_alert_banner.dart`, `lib/screens/family_screen.dart`, `lib/screens/scanner_screen.dart`
-- [ ] [P3-UX] Enrichir l'onglet **Réglages & Pro** : switch Obsidian Dark / Porcelain Light, sélecteur 4 langues (`FR/EN/ES/DE`), modale Export/Import JSON — `lib/screens/settings_screen.dart`, `lib/main.dart`
+- [x] [P3-UX] Enrichir l'onglet **Réglages & Pro** : switch Obsidian Dark / Porcelain Light, sélecteur 4 langues (`FR/EN/ES/DE`), modale Export/Import JSON — `lib/screens/settings_screen.dart`, `lib/main.dart`
 - [ ] [P4-QA] Ajouter les Widget Tests E2E complets (Onboarding 3 étapes, Dark Mode, 4 langues, E-Number sheet, Safe Pantry, Allergy Card) — `test/e2e_flows_test.dart`
 - [ ] [P4-QA] Ajouter `.github/workflows/ci.yml` (`flutter analyze` + `flutter test`) et finaliser `CHANGELOG.md` — `.github/workflows/ci.yml`, `CHANGELOG.md`

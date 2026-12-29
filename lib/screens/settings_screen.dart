@@ -470,113 +470,13 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _showImportBackupDialog(BuildContext context) async {
     final LabelIqController ctrlRead = context.labelIqRead;
     final AppL10n l10n = ctrlRead.l10n;
-    final LabelIqPalette liq = context.liq;
-    final TextEditingController textCtrl = TextEditingController();
-    String? errorMessage;
 
     final ParsedBackupSnapshot? parsed = await showDialog<ParsedBackupSnapshot>(
       context: context,
       builder: (BuildContext dialogContext) {
-        return StatefulBuilder(
-          builder: (BuildContext ctx, StateSetter setModalState) {
-            return AlertDialog(
-              title: Text(
-                l10n.backupImportTitle,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: liq.inkPrimary,
-                ),
-              ),
-              content: SizedBox(
-                width: 400,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      l10n.backupImportSubtitle,
-                      style: TextStyle(fontSize: 12, color: liq.inkSecondary),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: textCtrl,
-                      minLines: 5,
-                      maxLines: 8,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontFamily: 'monospace',
-                        color: liq.inkPrimary,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: '{"schemaVersion": 1, "profiles": [...]}',
-                        alignLabelWithHint: true,
-                      ),
-                    ),
-                    if (errorMessage != null) ...<Widget>[
-                      const SizedBox(height: 10),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: liq.dangerBg,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: liq.dangerBorder),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Icon(
-                              Icons.error_outline_rounded,
-                              size: 16,
-                              color: liq.dangerInk,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                errorMessage!,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: liq.dangerInk,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              actions: <Widget>[
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: Text(l10n.cancelCta),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    try {
-                      final ParsedBackupSnapshot snapshot =
-                          parseBackupPayload(textCtrl.text.trim());
-                      Navigator.of(dialogContext).pop(snapshot);
-                    } on FormatException {
-                      unawaited(HapticFeedback.heavyImpact());
-                      setModalState(() {
-                        errorMessage = l10n.backupInvalidJsonError;
-                      });
-                    }
-                  },
-                  child: Text(l10n.saveCta),
-                ),
-              ],
-            );
-          },
-        );
+        return _ImportBackupDialog(l10n: l10n);
       },
     );
-
-    textCtrl.dispose();
 
     if (parsed != null && context.mounted) {
       unawaited(HapticFeedback.mediumImpact());
@@ -590,11 +490,12 @@ class SettingsScreen extends StatelessWidget {
       if (parsed.offlineMode != null) {
         ctrlRead.setOfflineMode(parsed.offlineMode!);
       }
+      final AppL10n activeL10n = ctrlRead.l10n;
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(
           SnackBar(
-            content: Text(l10n.backupImportTitle),
+            content: Text(activeL10n.backupImportTitle),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -612,6 +513,127 @@ class SettingsScreen extends StatelessWidget {
         border: Border.all(color: liq.border),
       ),
       child: Column(children: children),
+    );
+  }
+}
+
+class _ImportBackupDialog extends StatefulWidget {
+  const _ImportBackupDialog({required this.l10n});
+
+  final AppL10n l10n;
+
+  @override
+  State<_ImportBackupDialog> createState() => _ImportBackupDialogState();
+}
+
+class _ImportBackupDialogState extends State<_ImportBackupDialog> {
+  final TextEditingController _textCtrl = TextEditingController();
+  String? _errorMessage;
+
+  @override
+  void dispose() {
+    _textCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final LabelIqPalette liq = context.liq;
+    final AppL10n l10n = widget.l10n;
+
+    return AlertDialog(
+      title: Text(
+        l10n.backupImportTitle,
+        style: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: liq.inkPrimary,
+        ),
+      ),
+      content: SizedBox(
+        width: 400,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                l10n.backupImportSubtitle,
+                style: TextStyle(fontSize: 12, color: liq.inkSecondary),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _textCtrl,
+                minLines: 5,
+                maxLines: 8,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontFamily: 'monospace',
+                  color: liq.inkPrimary,
+                ),
+                decoration: const InputDecoration(
+                  hintText: '{"schemaVersion": 1, "profiles": [...]}',
+                  alignLabelWithHint: true,
+                ),
+              ),
+              if (_errorMessage != null) ...<Widget>[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: liq.dangerBg,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: liq.dangerBorder),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Icon(
+                        Icons.error_outline_rounded,
+                        size: 16,
+                        color: liq.dangerInk,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _errorMessage!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: liq.dangerInk,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancelCta),
+        ),
+        FilledButton(
+          onPressed: () {
+            try {
+              final ParsedBackupSnapshot snapshot =
+                  parseBackupPayload(_textCtrl.text.trim());
+              Navigator.of(context).pop(snapshot);
+            } on FormatException {
+              unawaited(HapticFeedback.heavyImpact());
+              setState(() {
+                _errorMessage = l10n.backupInvalidJsonError;
+              });
+            }
+          },
+          child: Text(l10n.saveCta),
+        ),
+      ],
     );
   }
 }

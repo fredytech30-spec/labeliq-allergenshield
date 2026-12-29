@@ -479,7 +479,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
               key: ValueKey<String>('blacklist_btn_${profile.id}'),
-              onPressed: () => showCustomBlacklistSheet(context, profile.id),
+              onPressed: () => showCustomBlacklistSheet(context, profile),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(48, 48),
                 padding:

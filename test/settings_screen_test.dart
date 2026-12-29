@@ -8,7 +8,6 @@ import 'package:labeliq/core/l10n/app_l10n.dart';
 import 'package:labeliq/core/state/labeliq_controller.dart';
 import 'package:labeliq/core/theme/labeliq_theme.dart';
 import 'package:labeliq/main.dart';
-import 'package:labeliq/models/labeliq_models.dart';
 import 'package:labeliq/screens/settings_screen.dart';
 
 void main() {
@@ -105,13 +104,25 @@ void main() {
       await tester.tap(find.text('ES · Español'));
       await tester.pumpAndSettle();
       expect(controller.locale, AppLocale.es);
-      expect(find.text(AppL10n.es.settingsTitle), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SettingsScreen),
+          matching: find.text(AppL10n.es.settingsTitle),
+        ),
+        findsOneWidget,
+      );
 
       // Select DE directly via ChoiceChip
       await tester.tap(find.text('DE · Deutsch'));
       await tester.pumpAndSettle();
       expect(controller.locale, AppLocale.de);
-      expect(find.text(AppL10n.de.settingsTitle), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SettingsScreen),
+          matching: find.text(AppL10n.de.settingsTitle),
+        ),
+        findsOneWidget,
+      );
 
       // Toggle Obsidian Dark switch
       await tester.tap(find.text(AppL10n.de.darkModeLabel));
