@@ -166,7 +166,11 @@ class AppL10n {
     required this.customBlacklistTitle,
     required this.customBlacklistSubtitle,
     required this.customBlacklistHint,
+    required this.customBlacklistNoteHint,
     required this.customBlacklistEmpty,
+    required this.customBlacklistDuplicateError,
+    required this.customBlacklistDeleteLabel,
+    required this.customBlacklistSeverityLabel,
     required this.weeklySerenityTitle,
     required this.weeklySerenitySubtitle,
     // Safe Pantry
@@ -335,7 +339,11 @@ class AppL10n {
   final String customBlacklistTitle;
   final String customBlacklistSubtitle;
   final String customBlacklistHint;
+  final String customBlacklistNoteHint;
   final String customBlacklistEmpty;
+  final String customBlacklistDuplicateError;
+  final String customBlacklistDeleteLabel;
+  final String customBlacklistSeverityLabel;
   final String weeklySerenityTitle;
   final String weeklySerenitySubtitle;
 
@@ -637,7 +645,11 @@ class AppL10n {
         'customBlacklistTitle': customBlacklistTitle,
         'customBlacklistSubtitle': customBlacklistSubtitle,
         'customBlacklistHint': customBlacklistHint,
+        'customBlacklistNoteHint': customBlacklistNoteHint,
         'customBlacklistEmpty': customBlacklistEmpty,
+        'customBlacklistDuplicateError': customBlacklistDuplicateError,
+        'customBlacklistDeleteLabel': customBlacklistDeleteLabel,
+        'customBlacklistSeverityLabel': customBlacklistSeverityLabel,
         'weeklySerenityTitle': weeklySerenityTitle,
         'weeklySerenitySubtitle': weeklySerenitySubtitle,
         'pantryTitle': pantryTitle,
@@ -809,7 +821,12 @@ class AppL10n {
     customBlacklistSubtitle:
         'Ajoutez des ingrédients ou additifs spécifiques à exclure pour ce membre.',
     customBlacklistHint: 'ex. huile de palme, E621, carraghénane',
+    customBlacklistNoteHint: 'Note ou raison clinique (optionnel)',
     customBlacklistEmpty: 'Aucune règle personnalisée configurée.',
+    customBlacklistDuplicateError:
+        'Saisissez un ingrédient unique non déjà présent.',
+    customBlacklistDeleteLabel: 'Supprimer la règle',
+    customBlacklistSeverityLabel: 'Sévérité',
     weeklySerenityTitle: 'Sérénité hebdomadaire (7 jours)',
     weeklySerenitySubtitle: 'Ratio de scans sûrs vs alertes détectées.',
     pantryTitle: 'Garde-manger Sûr',
@@ -989,7 +1006,12 @@ class AppL10n {
     customBlacklistSubtitle:
         'Add specific ingredients or additives to flag for this member.',
     customBlacklistHint: 'e.g. palm oil, E621, carrageenan',
+    customBlacklistNoteHint: 'Clinical note or reason (optional)',
     customBlacklistEmpty: 'No custom blacklist rules configured yet.',
+    customBlacklistDuplicateError:
+        'Enter a non-empty ingredient not already in this list.',
+    customBlacklistDeleteLabel: 'Delete rule',
+    customBlacklistSeverityLabel: 'Severity',
     weeklySerenityTitle: 'Weekly Serenity (7 days)',
     weeklySerenitySubtitle: 'Ratio of safe scans vs detected alerts.',
     pantryTitle: 'Safe Pantry',
@@ -1168,7 +1190,12 @@ class AppL10n {
     customBlacklistSubtitle:
         'Añade ingredientes o aditivos específicos a bloquear para este miembro.',
     customBlacklistHint: 'ej. aceite de palma, E621, carragenina',
+    customBlacklistNoteHint: 'Nota clínica o motivo (opcional)',
     customBlacklistEmpty: 'Sin reglas personalizadas configuradas.',
+    customBlacklistDuplicateError:
+        'Introduce un ingrediente válido que no esté repetido.',
+    customBlacklistDeleteLabel: 'Eliminar regla',
+    customBlacklistSeverityLabel: 'Severidad',
     weeklySerenityTitle: 'Serenidad Semanal (7 días)',
     weeklySerenitySubtitle: 'Proporción de escaneos seguros frente a alertas.',
     pantryTitle: 'Despensa Segura',
@@ -1349,7 +1376,12 @@ class AppL10n {
     customBlacklistSubtitle:
         'Füge spezifische Zutaten oder Zusatzstoffe für dieses Mitglied hinzu.',
     customBlacklistHint: 'z. B. Palmöl, E621, Carrageen',
+    customBlacklistNoteHint: 'Hinweis oder Grund (optional)',
     customBlacklistEmpty: 'Noch keine eigenen Sperrregeln konfiguriert.',
+    customBlacklistDuplicateError:
+        'Bitte eine eindeutige Zutat eingeben, die noch nicht existiert.',
+    customBlacklistDeleteLabel: 'Regel löschen',
+    customBlacklistSeverityLabel: 'Schweregrad',
     weeklySerenityTitle: 'Wochen-Gelassenheit (7 Tage)',
     weeklySerenitySubtitle: 'Anteil sicherer Scans vs. erkannte Warnungen.',
     pantryTitle: 'Sicherer Vorrat',

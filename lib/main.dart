@@ -10,6 +10,7 @@ import 'screens/family_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/pantry_screen.dart';
 import 'screens/scanner_screen.dart';
+import 'screens/settings_screen.dart';
 import 'screens/verdict_sheet.dart';
 
 void main() {
@@ -327,7 +328,7 @@ class _LabelIqShell extends StatelessWidget {
           const ScannerScreen(),
           const FamilyScreen(),
           const PantryScreen(),
-          _SettingsTab(
+          SettingsScreen(
             onOpenPaywall: () => _showPaywallSheet(context),
           ),
         ],

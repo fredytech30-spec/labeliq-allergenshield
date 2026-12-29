@@ -5,6 +5,7 @@ import '../core/state/labeliq_controller.dart';
 import '../core/theme/labeliq_theme.dart';
 import '../data/allergen_db.dart';
 import '../models/labeliq_models.dart';
+import '../widgets/custom_blacklist_sheet.dart';
 import '../widgets/weekly_serenity_card.dart';
 import 'verdict_sheet.dart';
 
@@ -269,7 +270,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
         ),
         const SizedBox(height: 14),
         ...ctrl.profiles.map(
-          (HealthProfile p) => _buildProfileCard(p, ctrlRead, l10n, liq),
+          (HealthProfile p) => _buildProfileCard(context, p, ctrlRead, l10n, liq),
         ),
         const SizedBox(height: 8),
         _buildAllergyCardBanner(context, ctrlRead, l10n, liq),
@@ -311,6 +312,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
   }
 
   Widget _buildProfileCard(
+    BuildContext context,
     HealthProfile profile,
     LabelIqController ctrlRead,
     AppL10n l10n,
@@ -325,6 +327,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
       ...profile.medications
           .map((String id) => ruleDefinitionById[id]?.label ?? id),
     ];
+    final List<CustomRule> enabledCustomRules = profile.customRules
+        .where((CustomRule rule) => rule.enabled)
+        .toList(growable: false);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -384,7 +389,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
               ),
             ],
           ),
-          if (tags.isNotEmpty || profile.strictTraces) ...<Widget>[
+          if (tags.isNotEmpty ||
+              profile.strictTraces ||
+              enabledCustomRules.isNotEmpty) ...<Widget>[
             const SizedBox(height: 10),
             Wrap(
               spacing: 6,
@@ -409,6 +416,43 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     ),
                   ),
                 ),
+                ...enabledCustomRules.map((CustomRule rule) {
+                  final bool isDanger = rule.severity.isDanger;
+                  final Color ruleBg = isDanger ? liq.dangerBg : liq.amberBg;
+                  final Color ruleBorder =
+                      isDanger ? liq.dangerBorder : liq.amberBorder;
+                  final Color ruleInk = isDanger ? liq.dangerInk : liq.amberInk;
+                  return Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: ruleBg,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: ruleBorder),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(
+                          isDanger
+                              ? Icons.gpp_bad_rounded
+                              : Icons.warning_amber_rounded,
+                          size: 13,
+                          color: ruleInk,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          rule.keyword,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: ruleInk,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
                 if (profile.strictTraces)
                   Container(
                     padding:
@@ -430,6 +474,36 @@ class _FamilyScreenState extends State<FamilyScreen> {
               ],
             ),
           ],
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              key: ValueKey<String>('blacklist_btn_${profile.id}'),
+              onPressed: () => showCustomBlacklistSheet(context, profile.id),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                side: BorderSide(color: liq.border),
+                foregroundColor: liq.inkPrimary,
+              ),
+              icon: Icon(
+                Icons.playlist_remove_rounded,
+                size: 16,
+                color: liq.brandPrimary,
+              ),
+              label: Text(
+                enabledCustomRules.isEmpty
+                    ? l10n.customBlacklistTitle
+                    : '${l10n.customBlacklistTitle} (${enabledCustomRules.length})',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
