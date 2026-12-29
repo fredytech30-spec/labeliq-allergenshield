@@ -458,6 +458,8 @@ abstract final class LabelIqSafetyEngine {
           out.write('u');
         case 'ç':
           out.write('c');
+        case 'ñ':
+          out.write('n');
         default:
           out.write(ch);
       }
@@ -500,6 +502,10 @@ abstract final class LabelIqSafetyEngine {
           out.write('u');
         case 'ç':
           out.write('c');
+        case 'ñ':
+          out.write('n');
+        case 'ß':
+          out.write('ss');
         case 'œ':
           out.write('oe');
         case 'æ':

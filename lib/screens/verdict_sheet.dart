@@ -182,8 +182,12 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
   Widget build(BuildContext context) {
     final LabelIqPalette liq = context.liq;
     final ScanResult result = widget.result;
+    final LabelIqController? scopeCtrl = LabelIqScope.maybeOf(context);
     final AppL10n l10n = _resolveL10n(context);
     final _VerdictPalette palette = _paletteFor(result.overallVerdict, l10n, liq);
+    final bool inPantry = scopeCtrl?.isInPantry(result.id) ?? false;
+    final bool showPantryAction =
+        scopeCtrl != null && (result.overallVerdict == VerdictLevel.safe || inPantry);
 
     final List<({String member, TriggeredRule rule})> allTriggers =
         <({String member, TriggeredRule rule})>[];
@@ -250,7 +254,18 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
                               _buildAlternativeCard(alt, liq),
                         ),
                       ],
-                      const SizedBox(height: 18),
+                      if (showPantryAction) ...<Widget>[
+                        const SizedBox(height: 18),
+                        _buildPantryActionButton(
+                          context: context,
+                          scopeCtrl: scopeCtrl,
+                          result: result,
+                          inPantry: inPantry,
+                          l10n: l10n,
+                          liq: liq,
+                        ),
+                      ],
+                      const SizedBox(height: 12),
                       Row(
                         children: <Widget>[
                           Expanded(
@@ -656,6 +671,68 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
     );
   }
 
+  Widget _buildPantryActionButton({
+    required BuildContext context,
+    required LabelIqController scopeCtrl,
+    required ScanResult result,
+    required bool inPantry,
+    required AppL10n l10n,
+    required LabelIqPalette liq,
+  }) {
+    if (inPantry) {
+      final bool stillSafe = result.overallVerdict == VerdictLevel.safe;
+      return SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: () {
+            unawaited(HapticFeedback.selectionClick());
+            scopeCtrl.removeFromPantry(result.id);
+          },
+          style: OutlinedButton.styleFrom(
+            backgroundColor: stillSafe ? liq.safeBg : liq.dangerBg,
+            foregroundColor: stillSafe ? liq.safeInk : liq.dangerInk,
+            side: BorderSide(
+              color: stillSafe ? liq.safeBorder : liq.dangerBorder,
+            ),
+          ),
+          icon: Icon(
+            stillSafe
+                ? Icons.bookmark_added_rounded
+                : Icons.bookmark_remove_outlined,
+            size: 18,
+          ),
+          label: Text(
+            stillSafe
+                ? '${l10n.pantrySavedBadge} · ${l10n.pantryRemoveCta}'
+                : l10n.pantryRemoveCta,
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        onPressed: () {
+          unawaited(HapticFeedback.mediumImpact());
+          scopeCtrl.saveScanToPantry(result);
+          if (context.mounted) {
+            ScaffoldMessenger.of(context)
+              ..clearSnackBars()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(l10n.pantrySavedBadge),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+          }
+        },
+        icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+        label: Text(l10n.pantrySaveCta),
+      ),
+    );
+  }
+
   Widget _buildDisclaimer(AppL10n l10n, LabelIqPalette liq) {
     return Container(
       padding: const EdgeInsets.all(12),
@@ -705,12 +782,14 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
     }
     await Clipboard.setData(ClipboardData(text: buffer.toString().trim()));
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.clipboardAlertCopied),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(l10n.clipboardAlertCopied),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
     }
   }
 
@@ -1254,6 +1333,48 @@ class _AllergyCardDialogState extends State<_AllergyCardDialog> {
       'ES': 'Sésamo',
       'DE': 'Sesam',
     },
+    'fish': <String, String>{
+      'FR': 'Poisson',
+      'EN': 'Fish',
+      'JA': '魚類',
+      'ES': 'Pescado',
+      'DE': 'Fisch',
+    },
+    'celery': <String, String>{
+      'FR': 'Céleri',
+      'EN': 'Celery',
+      'JA': 'セロリ',
+      'ES': 'Apio',
+      'DE': 'Sellerie',
+    },
+    'mustard': <String, String>{
+      'FR': 'Moutarde',
+      'EN': 'Mustard',
+      'JA': 'からし・マスタード',
+      'ES': 'Mostaza',
+      'DE': 'Senf',
+    },
+    'lupin': <String, String>{
+      'FR': 'Lupin',
+      'EN': 'Lupin',
+      'JA': 'ルピナス（ハウチワマメ）',
+      'ES': 'Altramuz',
+      'DE': 'Lupine',
+    },
+    'sulfites': <String, String>{
+      'FR': 'Sulfites / SO₂',
+      'EN': 'Sulfites / SO₂',
+      'JA': '亜硫酸塩（SO₂）',
+      'ES': 'Sulfitos / SO₂',
+      'DE': 'Sulfite / SO₂',
+    },
+    'molluscs': <String, String>{
+      'FR': 'Mollusques',
+      'EN': 'Molluscs',
+      'JA': '軟体動物（貝類・イカ・タコ）',
+      'ES': 'Moluscos',
+      'DE': 'Weichtiere / Muscheln',
+    },
   };
 
   @override
@@ -1436,12 +1557,14 @@ class _AllergyCardDialogState extends State<_AllergyCardDialog> {
                     await Clipboard.setData(ClipboardData(text: text));
                     if (context.mounted) {
                       Navigator.of(context).pop();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Allergy card ($_lang) copied.'),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
+                      ScaffoldMessenger.of(context)
+                        ..clearSnackBars()
+                        ..showSnackBar(
+                          SnackBar(
+                            content: Text('Allergy card ($_lang) copied.'),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
                     }
                   },
                   icon: const Icon(Icons.copy_rounded, size: 16),

@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'core/l10n/app_l10n.dart';
 import 'core/state/labeliq_controller.dart';
 import 'core/theme/labeliq_theme.dart';
 import 'screens/family_screen.dart';
 import 'screens/onboarding_screen.dart';
+import 'screens/pantry_screen.dart';
 import 'screens/scanner_screen.dart';
 import 'screens/verdict_sheet.dart';
 
@@ -158,12 +162,14 @@ class _LabelIqShell extends StatelessWidget {
                     onPressed: () {
                       ctrl.activateTrial();
                       Navigator.of(sheetContext).pop();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(l10n.paywallTrialActivatedToast),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
+                      ScaffoldMessenger.of(context)
+                        ..clearSnackBars()
+                        ..showSnackBar(
+                          SnackBar(
+                            content: Text(l10n.paywallTrialActivatedToast),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
                     },
                     child: Text(
                       ctrl.trialActivated
@@ -252,7 +258,8 @@ class _LabelIqShell extends StatelessWidget {
       return const OnboardingScreen();
     }
 
-    final int activeTab = ctrl.tabIndex.clamp(0, 2);
+    final int activeTab = ctrl.tabIndex.clamp(0, LabelIqController.maxTabIndex);
+    final int pantryAlerts = ctrl.pantryAlertCount;
 
     return Scaffold(
       backgroundColor: liq.canvas,
@@ -319,6 +326,7 @@ class _LabelIqShell extends StatelessWidget {
         children: <Widget>[
           const ScannerScreen(),
           const FamilyScreen(),
+          const PantryScreen(),
           _SettingsTab(
             onOpenPaywall: () => _showPaywallSheet(context),
           ),
@@ -330,7 +338,10 @@ class _LabelIqShell extends StatelessWidget {
         ),
         child: BottomNavigationBar(
           currentIndex: activeTab,
-          onTap: ctrlRead.setTabIndex,
+          onTap: (int index) {
+            unawaited(HapticFeedback.selectionClick());
+            ctrlRead.setTabIndex(index);
+          },
           items: <BottomNavigationBarItem>[
             BottomNavigationBarItem(
               icon: const Icon(Icons.qr_code_scanner_rounded),
@@ -339,6 +350,26 @@ class _LabelIqShell extends StatelessWidget {
             BottomNavigationBarItem(
               icon: const Icon(Icons.family_restroom_rounded),
               label: l10n.navFamily,
+            ),
+            BottomNavigationBarItem(
+              icon: pantryAlerts > 0
+                  ? Badge(
+                      backgroundColor: liq.dangerInk,
+                      textColor: liq.onBrandPrimary,
+                      label: Text(
+                        '$pantryAlerts',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: <FontFeature>[
+                            FontFeature.tabularFigures(),
+                          ],
+                        ),
+                      ),
+                      child: const Icon(Icons.verified_outlined),
+                    )
+                  : const Icon(Icons.verified_outlined),
+              label: l10n.navPantry,
             ),
             BottomNavigationBarItem(
               icon: const Icon(Icons.tune_rounded),

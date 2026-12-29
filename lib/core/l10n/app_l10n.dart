@@ -178,6 +178,7 @@ class AppL10n {
     required this.pantrySavedBadge,
     required this.pantryRemoveCta,
     required this.pantryShareCta,
+    required this.pantryShareCopied,
     required this.pantryReevaluatedBadge,
     // Settings, Paywall & Backup
     required this.settingsTitle,
@@ -347,6 +348,7 @@ class AppL10n {
   final String pantrySavedBadge;
   final String pantryRemoveCta;
   final String pantryShareCta;
+  final String pantryShareCopied;
   final String pantryReevaluatedBadge;
 
   // Settings, Paywall & Backup
@@ -435,6 +437,19 @@ class AppL10n {
         return 'Tarjeta de alergias ($langCode) copiada.';
       case AppLocale.de:
         return 'Allergiekarte ($langCode) kopiert.';
+    }
+  }
+
+  String pantryAlertSummary(int count) {
+    switch (locale) {
+      case AppLocale.fr:
+        return count == 1 ? '1 alerte profil' : '$count alertes profil';
+      case AppLocale.en:
+        return count == 1 ? '1 profile alert' : '$count profile alerts';
+      case AppLocale.es:
+        return count == 1 ? '1 alerta de perfil' : '$count alertas de perfil';
+      case AppLocale.de:
+        return count == 1 ? '1 Profil-Warnung' : '$count Profil-Warnungen';
     }
   }
 
@@ -562,6 +577,7 @@ class AppL10n {
         'pantrySavedBadge': pantrySavedBadge,
         'pantryRemoveCta': pantryRemoveCta,
         'pantryShareCta': pantryShareCta,
+        'pantryShareCopied': pantryShareCopied,
         'pantryReevaluatedBadge': pantryReevaluatedBadge,
         'settingsTitle': settingsTitle,
         'proCardActiveTitle': proCardActiveTitle,
@@ -735,6 +751,7 @@ class AppL10n {
     pantrySavedBadge: 'Dans le Garde-manger',
     pantryRemoveCta: 'Retirer',
     pantryShareCta: 'Partager la liste sûre',
+    pantryShareCopied: 'Liste du garde-manger sûr copiée dans le presse-papiers.',
     pantryReevaluatedBadge: 'Réévalué',
     settingsTitle: 'Réglages & Pro',
     proCardActiveTitle: 'Essai LabelIQ Pro Actif',
@@ -914,6 +931,7 @@ class AppL10n {
     pantrySavedBadge: 'In Safe Pantry',
     pantryRemoveCta: 'Remove',
     pantryShareCta: 'Share Safe List',
+    pantryShareCopied: 'Safe Pantry list copied to clipboard.',
     pantryReevaluatedBadge: 'Re-evaluated',
     settingsTitle: 'Settings & Pro',
     proCardActiveTitle: 'LabelIQ Pro Trial Active',
@@ -1092,6 +1110,7 @@ class AppL10n {
     pantrySavedBadge: 'En Despensa Segura',
     pantryRemoveCta: 'Eliminar',
     pantryShareCta: 'Compartir lista segura',
+    pantryShareCopied: 'Lista de Despensa Segura copiada al portapapeles.',
     pantryReevaluatedBadge: 'Reevaluado',
     settingsTitle: 'Ajustes y Pro',
     proCardActiveTitle: 'Prueba LabelIQ Pro Activa',
@@ -1272,6 +1291,7 @@ class AppL10n {
     pantrySavedBadge: 'Im Vorrat gespeichert',
     pantryRemoveCta: 'Entfernen',
     pantryShareCta: 'Sichere Liste teilen',
+    pantryShareCopied: 'Sichere Vorratsliste in die Zwischenablage kopiert.',
     pantryReevaluatedBadge: 'Neu bewertet',
     settingsTitle: 'Einstellungen & Pro',
     proCardActiveTitle: 'LabelIQ Pro Testphase Aktiv',
