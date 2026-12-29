@@ -21,7 +21,7 @@ class LabelIqController extends ChangeNotifier {
     List<HealthProfile>? initialProfiles,
     List<ScanResult>? initialHistory,
     List<PantryItem> initialPantryItems = const <PantryItem>[],
-    List<RecallAlert> initialRecallAlerts = const <RecallAlert>[],
+    List<RecallAlert>? initialRecallAlerts,
   })  : _showOnboarding = showOnboarding,
         _tabIndex = tabIndex.clamp(0, maxTabIndex),
         _locale = locale,
@@ -32,7 +32,9 @@ class LabelIqController extends ChangeNotifier {
           initialProfiles ?? defaultFamilyProfiles,
         ),
         _pantryItems = List<PantryItem>.unmodifiable(initialPantryItems),
-        _recallAlerts = List<RecallAlert>.unmodifiable(initialRecallAlerts) {
+        _recallAlerts = List<RecallAlert>.unmodifiable(
+          initialRecallAlerts ?? defaultRecallAlerts,
+        ) {
     _history = List<ScanResult>.unmodifiable(
       initialHistory ??
           (initialProfiles == null
@@ -174,6 +176,9 @@ class LabelIqController extends ChangeNotifier {
   void useFamilyDemo() {
     _profiles = List<HealthProfile>.unmodifiable(defaultFamilyProfiles);
     _history = List<ScanResult>.unmodifiable(buildSampleScans(_profiles));
+    if (_recallAlerts.isEmpty) {
+      _recallAlerts = List<RecallAlert>.unmodifiable(defaultRecallAlerts);
+    }
     _reevaluatePantrySilently();
     _showOnboarding = false;
     _tabIndex = 0;

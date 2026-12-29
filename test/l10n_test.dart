@@ -85,6 +85,16 @@ void main() {
         expect(dict.monitoredCountLabel(18), contains('18'));
         expect(dict.monitoredSummary(18, 5), allOf(contains('18'), contains('5')));
         expect(dict.allergyCardCopiedLabel('JA'), contains('JA'));
+        expect(dict.pantryAlertSummary(1), contains('1'));
+        expect(dict.pantryAlertSummary(2), contains('2'));
+        for (int weekday = 1; weekday <= 7; weekday++) {
+          expect(dict.weekdayInitial(weekday).trim(), isNotEmpty);
+        }
+        expect(dict.recallKindBadge(true).trim(), isNotEmpty);
+        expect(dict.recallKindBadge(false).trim(), isNotEmpty);
+        expect(dict.recallLotLabel('26-409'), contains('26-409'));
+        expect(dict.recallDismissedToast('Biscuit'), contains('Biscuit'));
+        expect(dict.weeklyScansTotalLabel(5), contains('5'));
       }
     });
 

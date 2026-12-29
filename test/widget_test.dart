@@ -47,6 +47,11 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(ErrorWidget), findsNothing);
 
+    await tester.tap(find.text('Garde-manger'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ErrorWidget), findsNothing);
+
     await tester.tap(find.text('Réglages & Pro'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

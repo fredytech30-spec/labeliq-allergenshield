@@ -217,3 +217,23 @@ List<ScanResult> buildSampleScans(List<HealthProfile> profiles) {
 final List<ScanResult> sampleScans = List<ScanResult>.unmodifiable(
   buildSampleScans(defaultFamilyProfiles),
 );
+
+/// Default recall & reformulation alert feed surfaced on the Scanner workspace
+/// until dismissed by the household.
+final List<RecallAlert> defaultRecallAlerts = List<RecallAlert>.unmodifiable(
+  <RecallAlert>[
+    RecallAlert(
+      id: 'recall_biscuits_reformulation_2026',
+      productName: 'Golden Butter Shortbread',
+      brand: 'Biscuiterie du Moulin',
+      reason:
+          'Recipe reformulated with undeclared egg lysozyme (E1105) and peanut trace cross-contact.',
+      affectedLot: 'LOT-2026-49A',
+      affectedRuleIds: const <String>['egg', 'peanut'],
+      severity: VerdictLevel.danger,
+      issuedAt: DateTime.utc(2026, 12, 29, 8, 30),
+      isReformulation: true,
+      source: 'RappelConso / FDA Alert Feed',
+    ),
+  ],
+);

@@ -5,6 +5,7 @@ import '../core/state/labeliq_controller.dart';
 import '../core/theme/labeliq_theme.dart';
 import '../data/sample_scans.dart';
 import '../models/labeliq_models.dart';
+import '../widgets/recall_alert_banner.dart';
 import 'verdict_sheet.dart';
 
 /// Primary Scanner workspace with active family chip, offline indicator,
@@ -96,6 +97,12 @@ class _ScannerScreenState extends State<ScannerScreen> {
           liq: liq,
           activeProfiles: activeProfiles,
           monitoredCount: monitoredCount,
+        ),
+        if (ctrl.activeRecallAlerts.isNotEmpty) const SizedBox(height: 12),
+        RecallAlertBanner(
+          alerts: ctrl.activeRecallAlerts,
+          profiles: ctrl.activeProfiles,
+          onDismiss: ctrlRead.dismissRecallAlert,
         ),
         const SizedBox(height: 16),
         Text(

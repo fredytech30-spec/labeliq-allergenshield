@@ -5,6 +5,7 @@ import '../core/state/labeliq_controller.dart';
 import '../core/theme/labeliq_theme.dart';
 import '../data/allergen_db.dart';
 import '../models/labeliq_models.dart';
+import '../widgets/weekly_serenity_card.dart';
 import 'verdict_sheet.dart';
 
 enum _HistoryFilter { all, danger, caution, safe }
@@ -272,6 +273,8 @@ class _FamilyScreenState extends State<FamilyScreen> {
         ),
         const SizedBox(height: 8),
         _buildAllergyCardBanner(context, ctrlRead, l10n, liq),
+        const SizedBox(height: 16),
+        WeeklySerenityCard(history: ctrl.history),
         const SizedBox(height: 22),
         Text(
           l10n.scanHistoryEyebrow,

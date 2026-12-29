@@ -453,6 +453,77 @@ class AppL10n {
     }
   }
 
+  /// Localized short weekday label for ISO weekday `1` (Mon) .. `7` (Sun).
+  String weekdayInitial(int weekday) {
+    final int idx = (weekday - 1).clamp(0, 6);
+    switch (locale) {
+      case AppLocale.fr:
+        return const <String>['L', 'M', 'M', 'J', 'V', 'S', 'D'][idx];
+      case AppLocale.en:
+        return const <String>['M', 'T', 'W', 'T', 'F', 'S', 'S'][idx];
+      case AppLocale.es:
+        return const <String>['L', 'M', 'X', 'J', 'V', 'S', 'D'][idx];
+      case AppLocale.de:
+        return const <String>['M', 'D', 'M', 'D', 'F', 'S', 'S'][idx];
+    }
+  }
+
+  /// Localized badge label distinguishing product recalls from reformulations.
+  String recallKindBadge(bool isReformulation) {
+    switch (locale) {
+      case AppLocale.fr:
+        return isReformulation ? 'Reformulation' : 'Rappel';
+      case AppLocale.en:
+        return isReformulation ? 'Reformulation' : 'Recall';
+      case AppLocale.es:
+        return isReformulation ? 'Reformulación' : 'Retirada';
+      case AppLocale.de:
+        return isReformulation ? 'Rezeptur' : 'Rückruf';
+    }
+  }
+
+  /// Localized lot number pill label.
+  String recallLotLabel(String lot) {
+    switch (locale) {
+      case AppLocale.fr:
+        return 'Lot $lot';
+      case AppLocale.en:
+        return 'Lot $lot';
+      case AppLocale.es:
+        return 'Lote $lot';
+      case AppLocale.de:
+        return 'Charge $lot';
+    }
+  }
+
+  /// Localized confirmation toast shown when a recall alert is dismissed.
+  String recallDismissedToast(String productName) {
+    switch (locale) {
+      case AppLocale.fr:
+        return 'Alerte marquée comme lue : $productName.';
+      case AppLocale.en:
+        return 'Alert marked as read: $productName.';
+      case AppLocale.es:
+        return 'Alerta marcada como leída: $productName.';
+      case AppLocale.de:
+        return 'Warnung als gelesen markiert: $productName.';
+    }
+  }
+
+  /// Localized 7-day telemetry scan count summary (`total` scans).
+  String weeklyScansTotalLabel(int total) {
+    switch (locale) {
+      case AppLocale.fr:
+        return total == 1 ? '1 scan / 7j' : '$total scans / 7j';
+      case AppLocale.en:
+        return total == 1 ? '1 scan / 7d' : '$total scans / 7d';
+      case AppLocale.es:
+        return total == 1 ? '1 escaneo / 7d' : '$total escaneos / 7d';
+      case AppLocale.de:
+        return total == 1 ? '1 Scan / 7T' : '$total Scans / 7T';
+    }
+  }
+
   /// Exposes all static localized keys for exhaustive automated verification.
   Map<String, String> toMap() => <String, String>{
         'appTitle': appTitle,
