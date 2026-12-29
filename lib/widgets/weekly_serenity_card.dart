@@ -50,26 +50,36 @@ class WeeklySerenitySummary {
     required this.dangerScans,
   });
 
-  /// Aggregates [history] over the trailing 7 UTC calendar days ending on
-  /// [anchorDate] (defaults to `DateTime.now().toUtc()`).
+  /// Aggregates [history] over the trailing 7 calendar days ending on
+  /// [anchorDate] (defaults to `DateTime.now()`).
+  ///
+  /// Uses UTC calendar boundaries when [anchorDate] is in UTC, or local
+  /// calendar boundaries otherwise.
   factory WeeklySerenitySummary.fromHistory(
     List<ScanResult> history, {
     DateTime? anchorDate,
   }) {
-    final DateTime anchor = (anchorDate ?? DateTime.now()).toUtc();
-    final DateTime today = DateTime.utc(anchor.year, anchor.month, anchor.day);
+    final DateTime anchor = anchorDate ?? DateTime.now();
+    final bool useUtc = anchor.isUtc;
+    final DateTime today = useUtc
+        ? DateTime.utc(anchor.year, anchor.month, anchor.day)
+        : DateTime(anchor.year, anchor.month, anchor.day);
 
     final Map<DateTime, ({int safe, int caution, int danger})> countsByDay =
         <DateTime, ({int safe, int caution, int danger})>{};
 
     for (int offset = 6; offset >= 0; offset--) {
-      final DateTime day = today.subtract(Duration(days: offset));
+      final DateTime day = useUtc
+          ? DateTime.utc(today.year, today.month, today.day - offset)
+          : DateTime(today.year, today.month, today.day - offset);
       countsByDay[day] = (safe: 0, caution: 0, danger: 0);
     }
 
     for (final ScanResult scan in history) {
-      final DateTime utcTs = scan.timestamp.toUtc();
-      final DateTime dayKey = DateTime.utc(utcTs.year, utcTs.month, utcTs.day);
+      final DateTime ts = useUtc ? scan.timestamp.toUtc() : scan.timestamp.toLocal();
+      final DateTime dayKey = useUtc
+          ? DateTime.utc(ts.year, ts.month, ts.day)
+          : DateTime(ts.year, ts.month, ts.day);
       final ({int safe, int caution, int danger})? current = countsByDay[dayKey];
       if (current == null) {
         continue;
