@@ -216,6 +216,70 @@ void main() {
       expect(controller.history, isEmpty);
     });
 
+    test('CustomRule blacklist triggers runScan and dynamically re-evaluates Safe Pantry', () {
+      final LabelIqController controller = LabelIqController(
+        initialProfiles: const <HealthProfile>[
+          HealthProfile(
+            id: 'p_alex',
+            name: 'Alex',
+            relation: 'Self',
+          ),
+        ],
+      );
+      addTearDown(controller.dispose);
+
+      expect(controller.activeRulesCount, 0);
+      expect(controller.monitoredSubstancesCount, 0);
+
+      final ScanResult initialScan = controller.runScan(
+        id: 'scan_brioche',
+        productName: 'Golden Brioche',
+        rawText: 'Ingredients: Wheat flour, refined palm oil, cane sugar, sea salt.',
+        ocrConfidence: 0.97,
+      );
+      expect(initialScan.overallVerdict, VerdictLevel.safe);
+
+      controller.saveScanToPantry(initialScan);
+      expect(controller.pantryAlertCount, 0);
+
+      // Adding a DANGER custom rule triggers re-evaluation -> Safe Pantry flags DANGER.
+      expect(
+        controller.addCustomRule(
+          'p_alex',
+          const CustomRule(
+            id: 'custom_palm',
+            keyword: 'palm oil',
+            severity: CustomRuleSeverity.danger,
+          ),
+        ),
+        isTrue,
+      );
+      expect(controller.activeRulesCount, 1);
+      expect(controller.monitoredSubstancesCount, 1);
+      expect(controller.pantryItems.single.currentVerdict, VerdictLevel.danger);
+      expect(controller.pantryAlertCount, 1);
+
+      // Re-scanning the same product produces a DANGER verdict with TriggerCategory.custom.
+      final ScanResult rescan = controller.runScan(
+        id: 'scan_brioche_2',
+        productName: 'Golden Brioche',
+        rawText: 'Ingredients: Wheat flour, refined palm oil, cane sugar, sea salt.',
+        ocrConfidence: 0.97,
+      );
+      expect(rescan.overallVerdict, VerdictLevel.danger);
+      expect(
+        rescan.profileVerdicts.single.triggers.single.category,
+        TriggerCategory.custom,
+      );
+
+      // Disabling the custom rule restores SAFE verdict in Safe Pantry.
+      expect(controller.toggleCustomRule('p_alex', 'custom_palm'), isTrue);
+      expect(controller.activeRulesCount, 0);
+      expect(controller.monitoredSubstancesCount, 0);
+      expect(controller.pantryItems.single.currentVerdict, VerdictLevel.safe);
+      expect(controller.pantryAlertCount, 0);
+    });
+
     test('manages recall alerts and exports versioned backup JSON snapshot', () {
       final LabelIqController controller = LabelIqController(
         locale: AppLocale.de,

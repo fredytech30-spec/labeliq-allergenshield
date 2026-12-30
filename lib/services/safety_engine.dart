@@ -34,7 +34,7 @@ abstract final class LabelIqSafetyEngine {
   );
 
   /// Counts total unique monitored substance keywords actively guarded across
-  /// all active [HealthProfile]s.
+  /// all active [HealthProfile]s (built-in rules + enabled custom blacklist rules).
   static int countMonitoredSubstances(List<HealthProfile> profiles) {
     final Set<String> activeKeywords = <String>{};
     for (final HealthProfile profile in profiles) {
@@ -53,11 +53,21 @@ abstract final class LabelIqSafetyEngine {
           activeKeywords.addAll(rule.keywords);
         }
       }
+      for (final CustomRule customRule in profile.customRules) {
+        if (!customRule.enabled) {
+          continue;
+        }
+        final String normalizedKeyword = _normalize(customRule.keyword);
+        if (normalizedKeyword.isNotEmpty) {
+          activeKeywords.add(normalizedKeyword);
+        }
+      }
     }
     return activeKeywords.length;
   }
 
-  /// Counts unique active rule categories enabled across active [profiles].
+  /// Counts unique active rule IDs enabled across active [profiles]
+  /// (including enabled per-profile custom blacklist rules).
   static int countActiveRules(List<HealthProfile> profiles) {
     final Set<String> ruleIds = <String>{};
     for (final HealthProfile profile in profiles) {
@@ -69,6 +79,15 @@ abstract final class LabelIqSafetyEngine {
         ..addAll(profile.conditions)
         ..addAll(profile.skinSensitivities)
         ..addAll(profile.medications);
+      for (final CustomRule customRule in profile.customRules) {
+        if (!customRule.enabled) {
+          continue;
+        }
+        final String normalizedKeyword = _normalize(customRule.keyword);
+        if (normalizedKeyword.isNotEmpty) {
+          ruleIds.add('custom:$normalizedKeyword');
+        }
+      }
     }
     return ruleIds.length;
   }
@@ -223,6 +242,15 @@ abstract final class LabelIqSafetyEngine {
         }
       }
 
+      // 3. Evaluate enabled per-profile Custom Blacklist Rules.
+      _evaluateCustomRules(
+        profile: profile,
+        ingredients: ingredients,
+        mayContain: mayContain,
+        seenKeys: seenKeys,
+        triggers: triggers,
+      );
+
       final VerdictLevel profileVerdict = _resolveVerdict(
         triggers: triggers,
         lowConfidence: lowConfidence,
@@ -304,6 +332,74 @@ abstract final class LabelIqSafetyEngine {
     return VerdictLevel.safe;
   }
 
+  static void _evaluateCustomRules({
+    required HealthProfile profile,
+    required List<String> ingredients,
+    required List<String> mayContain,
+    required Set<String> seenKeys,
+    required List<TriggeredRule> triggers,
+  }) {
+    for (final CustomRule customRule in profile.customRules) {
+      if (!customRule.enabled) {
+        continue;
+      }
+      final String normalizedKeyword = _normalize(customRule.keyword);
+      if (normalizedKeyword.isEmpty) {
+        continue;
+      }
+      final String displayKeyword = customRule.keyword.trim();
+      final String? customNote = customRule.note?.trim();
+      final String explanation = (customNote != null && customNote.isNotEmpty)
+          ? customNote
+          : (customRule.severity.isDanger
+              ? 'Personal blacklist rule ($displayKeyword) marked as DANGER for ${profile.name}.'
+              : 'Personal blacklist rule ($displayKeyword) marked as CAUTION for ${profile.name}.');
+
+      for (final String ingredient in ingredients) {
+        final String normalizedToken = _normalize(ingredient);
+        if (_normalizedTokenMatchesKeyword(normalizedToken, normalizedKeyword)) {
+          final String dedupeKey = 'custom:${customRule.id}:$normalizedToken';
+          if (seenKeys.add(dedupeKey)) {
+            triggers.add(
+              TriggeredRule(
+                ruleId: customRule.id,
+                category: TriggerCategory.custom,
+                matchedIngredient: ingredient,
+                label: 'Custom Rule · $displayKeyword',
+                explanation: explanation,
+                isDanger: customRule.severity.isDanger,
+              ),
+            );
+          }
+        }
+      }
+
+      for (final String traceItem in mayContain) {
+        final String normalizedToken = _normalize(traceItem);
+        if (_normalizedTokenMatchesKeyword(normalizedToken, normalizedKeyword)) {
+          final String dedupeKey =
+              'custom_trace:${customRule.id}:$normalizedToken';
+          if (seenKeys.add(dedupeKey)) {
+            final bool traceIsDanger =
+                profile.strictTraces && customRule.severity.isDanger;
+            triggers.add(
+              TriggeredRule(
+                ruleId: customRule.id,
+                category: TriggerCategory.trace,
+                matchedIngredient: traceItem,
+                label: 'Custom Rule · $displayKeyword (May Contain)',
+                explanation: traceIsDanger
+                    ? 'Strict trace mode enabled for ${profile.name}: cross-contamination trace matches blacklisted "$displayKeyword".'
+                    : 'Cross-contamination trace matches blacklisted "$displayKeyword" for ${profile.name}.',
+                isDanger: traceIsDanger,
+              ),
+            );
+          }
+        }
+      }
+    }
+  }
+
   static bool _tokenMatchesRule(String ingredientToken, RuleDefinition rule) {
     final String normalizedToken = _normalize(ingredientToken);
     if (normalizedToken.isEmpty) {
@@ -311,17 +407,24 @@ abstract final class LabelIqSafetyEngine {
     }
     for (final String keyword in rule.keywords) {
       final String normalizedKeyword = _normalize(keyword);
-      if (normalizedKeyword.isEmpty) {
-        continue;
-      }
-      final RegExp pattern = RegExp(
-        '(^|[^a-z0-9])${RegExp.escape(normalizedKeyword)}(\$|[^a-z0-9])',
-      );
-      if (pattern.hasMatch(normalizedToken)) {
+      if (_normalizedTokenMatchesKeyword(normalizedToken, normalizedKeyword)) {
         return true;
       }
     }
     return false;
+  }
+
+  static bool _normalizedTokenMatchesKeyword(
+    String normalizedToken,
+    String normalizedKeyword,
+  ) {
+    if (normalizedToken.isEmpty || normalizedKeyword.isEmpty) {
+      return false;
+    }
+    final RegExp pattern = RegExp(
+      '(^|[^a-z0-9])${RegExp.escape(normalizedKeyword)}(\$|[^a-z0-9])',
+    );
+    return pattern.hasMatch(normalizedToken);
   }
 
   static List<String> _tokenize(String input) {

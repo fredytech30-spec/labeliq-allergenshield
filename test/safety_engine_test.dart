@@ -335,5 +335,152 @@ void main() {
       expect(cleanScan.overallVerdict, VerdictLevel.safe);
       expect(cleanScan.profileVerdicts.first.triggers, isEmpty);
     });
+
+    test('evaluates enabled CustomRule blacklist entries with danger/caution severity and diacritic normalization', () {
+      const HealthProfile customProfile = HealthProfile(
+        id: 'custom_claire',
+        name: 'Claire',
+        relation: 'Mother',
+        customRules: <CustomRule>[
+          CustomRule(
+            id: 'rule_carrageenan',
+            keyword: 'carraghénane',
+            severity: CustomRuleSeverity.danger,
+            note: 'Avoid carrageenan thickener due to GI sensitivity.',
+          ),
+          CustomRule(
+            id: 'rule_e621',
+            keyword: 'E621',
+            severity: CustomRuleSeverity.caution,
+          ),
+        ],
+      );
+
+      final ScanResult dangerScan = LabelIqSafetyEngine.evaluateIngredients(
+        productName: 'Chocolate Oat Dessert',
+        rawText: 'Water, oats, cocoa, thickener: carraghenane, sea salt.',
+        ocrConfidence: 0.97,
+        profiles: const <HealthProfile>[customProfile],
+      );
+
+      expect(dangerScan.overallVerdict, VerdictLevel.danger);
+      expect(dangerScan.profileVerdicts.single.verdict, VerdictLevel.danger);
+      final TriggeredRule dangerTrigger =
+          dangerScan.profileVerdicts.single.triggers.single;
+      expect(dangerTrigger.ruleId, 'rule_carrageenan');
+      expect(dangerTrigger.category, TriggerCategory.custom);
+      expect(dangerTrigger.isDanger, isTrue);
+      expect(
+        dangerTrigger.explanation,
+        'Avoid carrageenan thickener due to GI sensitivity.',
+      );
+
+      final ScanResult cautionScan = LabelIqSafetyEngine.evaluateIngredients(
+        productName: 'Savory Noodle Broth',
+        rawText: 'Rice noodles, yeast extract, flavor enhancer (e621), scallion.',
+        ocrConfidence: 0.96,
+        profiles: const <HealthProfile>[customProfile],
+      );
+
+      expect(cautionScan.overallVerdict, VerdictLevel.caution);
+      expect(cautionScan.profileVerdicts.single.verdict, VerdictLevel.caution);
+      final TriggeredRule cautionTrigger =
+          cautionScan.profileVerdicts.single.triggers.single;
+      expect(cautionTrigger.ruleId, 'rule_e621');
+      expect(cautionTrigger.category, TriggerCategory.custom);
+      expect(cautionTrigger.isDanger, isFalse);
+      expect(cautionTrigger.explanation, contains('CAUTION'));
+    });
+
+    test('enforces word-boundary matching, skips disabled/blank custom rules, and tracks custom counts', () {
+      const HealthProfile boundaryProfile = HealthProfile(
+        id: 'custom_boundary',
+        name: 'Marc',
+        relation: 'Adult',
+        strictTraces: true,
+        customRules: <CustomRule>[
+          CustomRule(
+            id: 'rule_ice',
+            keyword: 'ice',
+            severity: CustomRuleSeverity.danger,
+          ),
+          CustomRule(
+            id: 'rule_msg',
+            keyword: 'msg',
+            severity: CustomRuleSeverity.caution,
+          ),
+          CustomRule(
+            id: 'rule_disabled',
+            keyword: 'palm oil',
+            severity: CustomRuleSeverity.danger,
+            enabled: false,
+          ),
+          CustomRule(
+            id: 'rule_blank',
+            keyword: '   ',
+            severity: CustomRuleSeverity.danger,
+          ),
+        ],
+      );
+
+      // Only 'ice' and 'msg' are enabled and non-empty.
+      expect(
+        LabelIqSafetyEngine.countActiveRules(
+          const <HealthProfile>[boundaryProfile],
+        ),
+        2,
+      );
+      expect(
+        LabelIqSafetyEngine.countMonitoredSubstances(
+          const <HealthProfile>[boundaryProfile],
+        ),
+        2,
+      );
+
+      // Lookalikes ("rice", "licorice", "amsgtest") and disabled ("palm oil") must NOT trigger.
+      final ScanResult safeScan = LabelIqSafetyEngine.evaluateIngredients(
+        productName: 'Spiced Rice Cookie',
+        rawText: 'Rice flour, palm oil, licorice root, amsgtest.',
+        ocrConfidence: 0.98,
+        profiles: const <HealthProfile>[boundaryProfile],
+      );
+      expect(safeScan.overallVerdict, VerdictLevel.safe);
+      expect(safeScan.profileVerdicts.single.triggers, isEmpty);
+
+      // Custom rule in "may contain" obeys strictTraces.
+      final ScanResult traceScan = LabelIqSafetyEngine.evaluateIngredients(
+        productName: 'Frozen Sorbet Base',
+        rawText: 'Organic mango puree, cane sugar. May contain traces of ice.',
+        ocrConfidence: 0.96,
+        profiles: const <HealthProfile>[boundaryProfile],
+      );
+      expect(traceScan.overallVerdict, VerdictLevel.danger);
+      expect(
+        traceScan.profileVerdicts.single.triggers.single.category,
+        TriggerCategory.trace,
+      );
+      expect(traceScan.profileVerdicts.single.triggers.single.isDanger, isTrue);
+
+      // Inactive profile custom rules are ignored even when another profile is active.
+      const HealthProfile activeOther = HealthProfile(
+        id: 'active_other',
+        name: 'Léo',
+        relation: 'Son',
+        allergens: <String>['peanut'],
+      );
+      final ScanResult inactiveScan = LabelIqSafetyEngine.evaluateIngredients(
+        productName: 'MSG Seasoning',
+        rawText: 'Sea salt, msg, garlic powder.',
+        ocrConfidence: 0.96,
+        profiles: <HealthProfile>[
+          boundaryProfile.copyWith(active: false),
+          activeOther,
+        ],
+      );
+      expect(inactiveScan.overallVerdict, VerdictLevel.safe);
+      expect(inactiveScan.profileVerdicts, hasLength(1));
+      expect(inactiveScan.profileVerdicts.single.profileId, 'active_other');
+      expect(inactiveScan.profileVerdicts.single.triggers, isEmpty);
+    });
   });
 }
