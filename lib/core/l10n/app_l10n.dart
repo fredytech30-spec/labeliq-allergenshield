@@ -532,6 +532,149 @@ class AppL10n {
     }
   }
 
+  String get eNumberSectionEyebrow {
+    switch (locale) {
+      case AppLocale.fr:
+        return 'ADDITIFS E-NUMBER DÉTECTÉS';
+      case AppLocale.en:
+        return 'DETECTED E-NUMBER ADDITIVES';
+      case AppLocale.es:
+        return 'ADITIVOS E-NUMBER DETECTADOS';
+      case AppLocale.de:
+        return 'ERKANNTE E-NUMMER-ZUSATZSTOFFE';
+    }
+  }
+
+  String get eNumberTapHint {
+    switch (locale) {
+      case AppLocale.fr:
+        return 'Appuyez sur une puce pour inspecter l’origine et les risques.';
+      case AppLocale.en:
+        return 'Tap any chip to inspect origin & allergen risk.';
+      case AppLocale.es:
+        return 'Toca una ficha para ver origen y riesgo alérgico.';
+      case AppLocale.de:
+        return 'Tippen für Herkunft & Allergierisiko.';
+    }
+  }
+
+  String get eNumberFunctionLabel {
+    switch (locale) {
+      case AppLocale.fr:
+        return 'Fonction';
+      case AppLocale.en:
+        return 'Function';
+      case AppLocale.es:
+        return 'Función';
+      case AppLocale.de:
+        return 'Funktion';
+    }
+  }
+
+  String get eNumberDietaryLabel {
+    switch (locale) {
+      case AppLocale.fr:
+        return 'Compatibilité alimentaire';
+      case AppLocale.en:
+        return 'Dietary compatibility';
+      case AppLocale.es:
+        return 'Compatibilidad alimentaria';
+      case AppLocale.de:
+        return 'Ernährungshinweise';
+    }
+  }
+
+  String eNumberVeganStatus(bool isVegan) {
+    switch (locale) {
+      case AppLocale.fr:
+        return isVegan ? 'Végan' : 'Non végan';
+      case AppLocale.en:
+        return isVegan ? 'Vegan' : 'Not vegan';
+      case AppLocale.es:
+        return isVegan ? 'Vegano' : 'No vegano';
+      case AppLocale.de:
+        return isVegan ? 'Vegan' : 'Nicht vegan';
+    }
+  }
+
+  String eNumberVegetarianStatus(bool isVegetarian) {
+    switch (locale) {
+      case AppLocale.fr:
+        return isVegetarian ? 'Végétarien' : 'Non végétarien';
+      case AppLocale.en:
+        return isVegetarian ? 'Vegetarian' : 'Not vegetarian';
+      case AppLocale.es:
+        return isVegetarian ? 'Vegetariano' : 'No vegetariano';
+      case AppLocale.de:
+        return isVegetarian ? 'Vegetarisch' : 'Nicht vegetarisch';
+    }
+  }
+
+  String get eNumberLinkedRulesLabel {
+    switch (locale) {
+      case AppLocale.fr:
+        return 'Règles allergènes liées';
+      case AppLocale.en:
+        return 'Linked allergen rules';
+      case AppLocale.es:
+        return 'Reglas de alérgenos vinculadas';
+      case AppLocale.de:
+        return 'Verknüpfte Allergenregeln';
+    }
+  }
+
+  String get eNumberUnknownTitle {
+    switch (locale) {
+      case AppLocale.fr:
+        return 'Additif hors catalogue prioritaire';
+      case AppLocale.en:
+        return 'Additive not in critical catalog';
+      case AppLocale.es:
+        return 'Aditivo fuera del catálogo crítico';
+      case AppLocale.de:
+        return 'Zusatzstoff nicht im Kritisch-Katalog';
+    }
+  }
+
+  String get eNumberUnknownSubtitle {
+    switch (locale) {
+      case AppLocale.fr:
+        return 'Ce code E-number ne figure pas parmi les dérivés allergènes critiques. Par principe Fail-Safe, vérifiez l’emballage physique et l’origine exacte auprès du fabricant.';
+      case AppLocale.en:
+        return 'This E-number is not listed among critical allergen derivatives. Under Fail-Safe policy, verify the physical packaging and source origin with the manufacturer.';
+      case AppLocale.es:
+        return 'Este código E-number no figura en el catálogo de alérgenos críticos. Por principio Fail-Safe, verifica el envase físico y el origen con el fabricante.';
+      case AppLocale.de:
+        return 'Diese E-Nummer ist nicht im Katalog kritischer Allergen-Derivate gelistet. Prüfen Sie nach dem Fail-Safe-Prinzip stets Verpackung und Herkunft.';
+    }
+  }
+
+  String get eNumberCopySummaryCta {
+    switch (locale) {
+      case AppLocale.fr:
+        return 'Copier la fiche';
+      case AppLocale.en:
+        return 'Copy Summary';
+      case AppLocale.es:
+        return 'Copiar ficha';
+      case AppLocale.de:
+        return 'Kurzinfo kopieren';
+    }
+  }
+
+  String eNumberSummaryCopied(String code) {
+    switch (locale) {
+      case AppLocale.fr:
+        return 'Fiche $code copiée dans le presse-papiers.';
+      case AppLocale.en:
+        return '$code summary copied to clipboard.';
+      case AppLocale.es:
+        return 'Ficha de $code copiada al portapapeles.';
+      case AppLocale.de:
+        return 'Info zu $code in die Zwischenablage kopiert.';
+    }
+  }
+
   /// Exposes all static localized keys for exhaustive automated verification.
   Map<String, String> toMap() => <String, String>{
         'appTitle': appTitle,

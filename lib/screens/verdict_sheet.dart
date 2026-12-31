@@ -9,7 +9,9 @@ import '../core/state/labeliq_controller.dart';
 import '../core/theme/labeliq_theme.dart';
 import '../data/allergen_db.dart';
 import '../models/labeliq_models.dart';
+import '../services/e_number_catalog.dart';
 import '../services/safety_engine.dart';
+import '../widgets/e_number_inspector_sheet.dart';
 
 /// Triggers differentiated tactile feedback matching the clinical severity of
 /// [level] (`heavyImpact` for DANGER, `mediumImpact` for CAUTION/UNVERIFIED/SAFE).
@@ -198,6 +200,7 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
         allTriggers.add((member: pv.profileName, rule: rule));
       }
     }
+    final List<String> detectedECodes = _extractScanECodes(result);
 
     return Column(
       children: <Widget>[
@@ -227,6 +230,15 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
                       _buildProductMetaCard(l10n, liq),
                       const SizedBox(height: 16),
                       _buildFamilyBreakdown(l10n, liq),
+                      if (detectedECodes.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 18),
+                        _buildENumberChipsSection(
+                          context,
+                          detectedECodes,
+                          l10n,
+                          liq,
+                        ),
+                      ],
                       if (result.menuDishes.isNotEmpty) ...<Widget>[
                         const SizedBox(height: 18),
                         _buildMenuDishBreakdown(
@@ -487,6 +499,97 @@ class _VerdictSheetBodyState extends State<VerdictSheetBody>
                   ),
                 ],
               ),
+            );
+          }).toList(growable: false),
+        ),
+      ],
+    );
+  }
+
+  List<String> _extractScanECodes(ScanResult result) {
+    final StringBuffer buffer = StringBuffer()
+      ..writeln(result.rawText)
+      ..writeln(result.translatedText ?? '')
+      ..writeln(result.ingredients.join(' '))
+      ..writeln(result.mayContain.join(' '));
+    for (final ProfileVerdict pv in result.profileVerdicts) {
+      for (final TriggeredRule tr in pv.triggers) {
+        buffer.writeln(tr.matchedIngredient);
+      }
+    }
+    for (final MenuDishVerdict dish in result.menuDishes) {
+      buffer
+        ..writeln(dish.rawText)
+        ..writeln(dish.translatedText ?? '')
+        ..writeln(dish.ingredients.join(' '));
+    }
+    return ENumberCatalog.extractCodes(buffer.toString());
+  }
+
+  Widget _buildENumberChipsSection(
+    BuildContext context,
+    List<String> codes,
+    AppL10n l10n,
+    LabelIqPalette liq,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: _sectionEyebrow(
+                l10n.eNumberSectionEyebrow,
+                liq,
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: liq.surfaceAlt,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: liq.border),
+              ),
+              child: Text(
+                '${codes.length}',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: liq.inkPrimary,
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          l10n.eNumberTapHint,
+          style: TextStyle(
+            fontSize: 12,
+            color: liq.inkSecondary,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: codes.map((String code) {
+            return ENumberChip(
+              code: code,
+              l10n: l10n,
+              onTap: () {
+                unawaited(
+                  showENumberInspectorSheet(
+                    context,
+                    code: code,
+                    relatedCodes: codes,
+                    isEn: widget.isEn,
+                  ),
+                );
+              },
             );
           }).toList(growable: false),
         ),

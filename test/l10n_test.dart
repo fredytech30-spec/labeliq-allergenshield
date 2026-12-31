@@ -95,6 +95,19 @@ void main() {
         expect(dict.recallLotLabel('26-409'), contains('26-409'));
         expect(dict.recallDismissedToast('Biscuit'), contains('Biscuit'));
         expect(dict.weeklyScansTotalLabel(5), contains('5'));
+        expect(dict.eNumberSectionEyebrow.trim(), isNotEmpty);
+        expect(dict.eNumberTapHint.trim(), isNotEmpty);
+        expect(dict.eNumberFunctionLabel.trim(), isNotEmpty);
+        expect(dict.eNumberDietaryLabel.trim(), isNotEmpty);
+        expect(dict.eNumberVeganStatus(true).trim(), isNotEmpty);
+        expect(dict.eNumberVeganStatus(false).trim(), isNotEmpty);
+        expect(dict.eNumberVegetarianStatus(true).trim(), isNotEmpty);
+        expect(dict.eNumberVegetarianStatus(false).trim(), isNotEmpty);
+        expect(dict.eNumberLinkedRulesLabel.trim(), isNotEmpty);
+        expect(dict.eNumberUnknownTitle.trim(), isNotEmpty);
+        expect(dict.eNumberUnknownSubtitle.trim(), isNotEmpty);
+        expect(dict.eNumberCopySummaryCta.trim(), isNotEmpty);
+        expect(dict.eNumberSummaryCopied('E1105'), contains('E1105'));
       }
     });
 
