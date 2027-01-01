@@ -482,5 +482,225 @@ void main() {
       expect(inactiveScan.profileVerdicts.single.profileId, 'active_other');
       expect(inactiveScan.profileVerdicts.single.triggers, isEmpty);
     });
+
+    test('covers complete CosIng INCI (4 groups) and CYP450/Medication (6 groups) catalogs', () {
+      const Set<String> expectedSkinIds = <String>{
+        'eczema_atopic',
+        'fragrance_26_eu',
+        'endocrine_disruptors',
+        'acne_comedogenic',
+      };
+      const Set<String> expectedMedIds = <String>{
+        'statins',
+        'warfarin',
+        'maoi',
+        'levothyroxine',
+        'calcium_blockers',
+        'tetracyclines',
+      };
+
+      expect(skinOptions, hasLength(4));
+      expect(
+        skinOptions.map((RuleDefinition r) => r.id).toSet(),
+        equals(expectedSkinIds),
+      );
+      for (final String id in expectedSkinIds) {
+        final RuleDefinition? rule = ruleDefinitionById[id];
+        expect(rule, isNotNull, reason: 'Missing ruleDefinitionById[$id]');
+        expect(rule!.category, TriggerCategory.cosmetic);
+        expect(rule.keywords, isNotEmpty);
+      }
+
+      expect(medicationOptions, hasLength(6));
+      expect(
+        medicationOptions.map((RuleDefinition r) => r.id).toSet(),
+        equals(expectedMedIds),
+      );
+      for (final String id in expectedMedIds) {
+        final RuleDefinition? rule = ruleDefinitionById[id];
+        expect(rule, isNotNull, reason: 'Missing ruleDefinitionById[$id]');
+        expect(rule!.category, TriggerCategory.medication);
+        expect(rule.keywords, isNotEmpty);
+      }
+    });
+
+    test('detects CosIng INCI fragrance_26_eu, endocrine_disruptors, and acne_comedogenic', () {
+      const HealthProfile fragranceProfile = HealthProfile(
+        id: 'inci_frag',
+        name: 'Camille',
+        relation: 'Adult',
+        skinSensitivities: <String>['fragrance_26_eu'],
+      );
+      const HealthProfile endocrineProfile = HealthProfile(
+        id: 'inci_endo',
+        name: 'Nora',
+        relation: 'Adult',
+        skinSensitivities: <String>['endocrine_disruptors'],
+      );
+      const HealthProfile acneProfile = HealthProfile(
+        id: 'inci_acne',
+        name: 'Lucas',
+        relation: 'Teen',
+        skinSensitivities: <String>['acne_comedogenic'],
+      );
+
+      final ScanResult fragranceScan = LabelIqSafetyEngine.evaluateIngredients(
+        productName: 'Botanical Night Mist',
+        rawText:
+            'Aqua, Glycerin, Evernia Prunastri Extract, Alpha-Isomethyl Ionone, Linalool.',
+        ocrConfidence: 0.97,
+        profiles: const <HealthProfile>[fragranceProfile],
+      );
+      expect(fragranceScan.overallVerdict, VerdictLevel.danger);
+      expect(
+        fragranceScan.profileVerdicts.single.triggers
+            .where((TriggeredRule t) => t.ruleId == 'fragrance_26_eu')
+            .length,
+        3,
+      );
+
+      final ScanResult endocrineScan = LabelIqSafetyEngine.evaluateIngredients(
+        productName: 'Daily UV Fluid SPF 50',
+        rawText:
+            'Aqua, Ethylhexyl Methoxycinnamate, Benzophenone-3, Propylparaben, Triclosan, BHT.',
+        ocrConfidence: 0.96,
+        profiles: const <HealthProfile>[endocrineProfile],
+      );
+      expect(endocrineScan.overallVerdict, VerdictLevel.danger);
+      expect(
+        endocrineScan.profileVerdicts.single.triggers
+            .where((TriggeredRule t) => t.ruleId == 'endocrine_disruptors')
+            .length,
+        5,
+      );
+
+      final ScanResult comedogenicScan =
+          LabelIqSafetyEngine.evaluateIngredients(
+        productName: 'Rich Barrier Balm',
+        rawText:
+            'Aqua, Isopropyl Myristate, Cocos Nucifera Oil, Theobroma Cacao Seed Butter, Lanolin.',
+        ocrConfidence: 0.96,
+        profiles: const <HealthProfile>[acneProfile],
+      );
+      expect(comedogenicScan.overallVerdict, VerdictLevel.caution);
+      expect(
+        comedogenicScan.profileVerdicts.single.triggers.every(
+          (TriggeredRule t) =>
+              t.ruleId == 'acne_comedogenic' &&
+              t.category == TriggerCategory.cosmetic &&
+              !t.isDanger,
+        ),
+        isTrue,
+      );
+
+      final ScanResult cleanSerum = LabelIqSafetyEngine.evaluateIngredients(
+        productName: 'Minimalist Barrier Serum',
+        rawText:
+            'Aqua, Glycerin, Niacinamide, Panthenol, Squalane, Ceramide NP, Sodium Hyaluronate.',
+        ocrConfidence: 0.98,
+        profiles: const <HealthProfile>[
+          fragranceProfile,
+          endocrineProfile,
+          acneProfile,
+        ],
+      );
+      expect(cleanSerum.overallVerdict, VerdictLevel.safe);
+      for (final ProfileVerdict pv in cleanSerum.profileVerdicts) {
+        expect(pv.triggers, isEmpty);
+      }
+    });
+
+    test('detects CYP450 and absorption interactions for levothyroxine, calcium_blockers, and tetracyclines', () {
+      const HealthProfile levoProfile = HealthProfile(
+        id: 'med_levo',
+        name: 'Anne',
+        relation: 'Adult',
+        medications: <String>['levothyroxine'],
+      );
+      const HealthProfile ccbProfile = HealthProfile(
+        id: 'med_ccb',
+        name: 'Henri',
+        relation: 'Adult',
+        medications: <String>['calcium_blockers'],
+      );
+      const HealthProfile tetraProfile = HealthProfile(
+        id: 'med_tetra',
+        name: 'Sami',
+        relation: 'Adult',
+        medications: <String>['tetracyclines'],
+      );
+
+      final ScanResult levoScan = LabelIqSafetyEngine.evaluateIngredients(
+        productName: 'Fortified Morning Latte',
+        rawText:
+            'Water, soy protein isolate, walnut paste, calcium carbonate, espresso extract, kelp.',
+        ocrConfidence: 0.96,
+        profiles: const <HealthProfile>[levoProfile],
+      );
+      expect(levoScan.overallVerdict, VerdictLevel.danger);
+      expect(
+        levoScan.profileVerdicts.single.triggers.every(
+          (TriggeredRule t) =>
+              t.ruleId == 'levothyroxine' &&
+              t.category == TriggerCategory.medication &&
+              t.isDanger,
+        ),
+        isTrue,
+      );
+      expect(levoScan.profileVerdicts.single.triggers.length, greaterThanOrEqualTo(4));
+
+      final ScanResult ccbScan = LabelIqSafetyEngine.evaluateIngredients(
+        productName: 'Mediterranean Citrus Tonic',
+        rawText:
+            'Sparkling water, pomelo juice, Seville orange peel, licorice root extract.',
+        ocrConfidence: 0.97,
+        profiles: const <HealthProfile>[ccbProfile],
+      );
+      expect(ccbScan.overallVerdict, VerdictLevel.danger);
+      expect(
+        ccbScan.profileVerdicts.single.triggers.every(
+          (TriggeredRule t) =>
+              t.ruleId == 'calcium_blockers' &&
+              t.category == TriggerCategory.medication &&
+              t.isDanger,
+        ),
+        isTrue,
+      );
+      expect(ccbScan.profileVerdicts.single.triggers.length, 3);
+
+      final ScanResult tetraScan = LabelIqSafetyEngine.evaluateIngredients(
+        productName: 'Mineral-Enriched Yogurt Drink',
+        rawText:
+            'Skimmed milk, yogurt cultures, tricalcium phosphate, ferrous sulfate, magnesium oxide, zinc gluconate.',
+        ocrConfidence: 0.96,
+        profiles: const <HealthProfile>[tetraProfile],
+      );
+      expect(tetraScan.overallVerdict, VerdictLevel.danger);
+      expect(
+        tetraScan.profileVerdicts.single.triggers.every(
+          (TriggeredRule t) =>
+              t.ruleId == 'tetracyclines' &&
+              t.category == TriggerCategory.medication &&
+              t.isDanger,
+        ),
+        isTrue,
+      );
+      expect(tetraScan.profileVerdicts.single.triggers.length, greaterThanOrEqualTo(5));
+
+      final ScanResult cleanMeal = LabelIqSafetyEngine.evaluateIngredients(
+        productName: 'Plain Steamed Rice & Olive Oil',
+        rawText: 'Steamed jasmine rice, filtered water, extra virgin olive oil, sea salt.',
+        ocrConfidence: 0.98,
+        profiles: const <HealthProfile>[
+          levoProfile,
+          ccbProfile,
+          tetraProfile,
+        ],
+      );
+      expect(cleanMeal.overallVerdict, VerdictLevel.safe);
+      for (final ProfileVerdict pv in cleanMeal.profileVerdicts) {
+        expect(pv.triggers, isEmpty);
+      }
+    });
   });
 }
