@@ -2,6 +2,7 @@
 library;
 
 import '../models/labeliq_models.dart';
+import '../services/menu_dish_parser.dart';
 import '../services/safety_engine.dart';
 
 /// Default household profiles showcasing multi-member simultaneous protection:
@@ -93,7 +94,27 @@ class SampleScanPreset {
   final List<SampleMenuDish> menuDishes;
 
   ScanResult evaluateFor(List<HealthProfile> profiles) {
-    final ScanResult base = LabelIqSafetyEngine.evaluateIngredients(
+    final List<MenuDishVerdict>? preEvaluatedDishes = menuDishes.isEmpty
+        ? null
+        : MenuDishParser.evaluateDishes(
+            dishes: menuDishes
+                .map(
+                  (SampleMenuDish dish) => ParsedMenuDish(
+                    dishName: dish.dishName,
+                    rawText: dish.rawText,
+                    translatedText: dish.translatedText,
+                  ),
+                )
+                .toList(growable: false),
+            profiles: profiles,
+            ocrConfidence: ocrConfidence,
+            brand: brand,
+            category: category,
+            detectedLang: detectedLang,
+            source: source,
+          );
+
+    return LabelIqSafetyEngine.evaluateIngredients(
       id: id,
       mode: mode,
       productName: productName,
@@ -105,41 +126,8 @@ class SampleScanPreset {
       ocrConfidence: ocrConfidence,
       profiles: profiles,
       alternatives: alternatives,
+      menuDishes: preEvaluatedDishes,
       source: source,
-    );
-
-    if (menuDishes.isEmpty) {
-      return base;
-    }
-
-    final List<MenuDishVerdict> evaluatedDishes = menuDishes.map((
-      SampleMenuDish dish,
-    ) {
-      final ScanResult dishScan = LabelIqSafetyEngine.evaluateIngredients(
-        id: '${id}_${dish.dishName}',
-        mode: ScanMode.menu,
-        productName: dish.dishName,
-        brand: brand,
-        category: category,
-        detectedLang: detectedLang,
-        rawText: dish.rawText,
-        translatedText: dish.translatedText,
-        ocrConfidence: ocrConfidence,
-        profiles: profiles,
-        source: source,
-      );
-      return MenuDishVerdict(
-        dishName: dish.dishName,
-        rawText: dish.rawText,
-        translatedText: dish.translatedText,
-        ingredients: dishScan.ingredients,
-        verdict: dishScan.overallVerdict,
-        profileVerdicts: dishScan.profileVerdicts,
-      );
-    }).toList(growable: false);
-
-    return base.copyWith(
-      menuDishes: List<MenuDishVerdict>.unmodifiable(evaluatedDishes),
     );
   }
 }

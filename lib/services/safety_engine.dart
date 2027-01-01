@@ -3,6 +3,7 @@ library;
 
 import '../data/allergen_db.dart';
 import '../models/labeliq_models.dart';
+import 'menu_dish_parser.dart';
 
 /// Structured output of [LabelIqSafetyEngine.parseIngredientList].
 class ParsedIngredients {
@@ -143,31 +144,66 @@ abstract final class LabelIqSafetyEngine {
     double ocrConfidence = 1.0,
     required List<HealthProfile> profiles,
     List<SafeAlternative> alternatives = const <SafeAlternative>[],
+    List<MenuDishVerdict>? menuDishes,
     String source = 'On-Device Deterministic Engine',
   }) {
     final DateTime resolvedTimestamp = timestamp ?? DateTime.now();
     final String resolvedId =
         id ?? 'scan_${resolvedTimestamp.microsecondsSinceEpoch}';
 
-    final ParsedIngredients parsedRaw = parseIngredientList(rawText);
-    final ParsedIngredients parsedTranslated =
-        (translatedText != null && translatedText.trim().isNotEmpty)
-            ? parseIngredientList(translatedText)
-            : const ParsedIngredients(
-                ingredients: <String>[],
-                mayContain: <String>[],
-              );
+    final List<MenuDishVerdict> resolvedMenuDishes;
+    final List<String> ingredients;
+    final List<String> mayContain;
 
-    // Combine tokens from raw & translated text (preferring translated when
-    // raw text is non-Latin, while keeping both for complete matching).
-    final List<String> ingredients = _mergeUnique(<String>[
-      ...parsedTranslated.ingredients,
-      ...parsedRaw.ingredients,
-    ]);
-    final List<String> mayContain = _mergeUnique(<String>[
-      ...parsedTranslated.mayContain,
-      ...parsedRaw.mayContain,
-    ]);
+    if (mode == ScanMode.menu && menuDishes == null) {
+      final List<ParsedMenuDish> parsedMenu = MenuDishParser.parseDishes(
+        rawText: rawText,
+        translatedText: translatedText,
+        fallbackDishName: productName,
+      );
+      resolvedMenuDishes = MenuDishParser.evaluateDishes(
+        dishes: parsedMenu,
+        profiles: profiles,
+        ocrConfidence: ocrConfidence,
+        brand: brand,
+        category: category,
+        detectedLang: detectedLang,
+        source: source,
+      );
+
+      if (parsedMenu.length > 1) {
+        final List<String> combinedIngredients = <String>[];
+        final List<String> combinedTraces = <String>[];
+        for (final ParsedMenuDish dish in parsedMenu) {
+          final ParsedIngredients dishParsed = _parseAndMergeText(
+            dish.rawText,
+            dish.translatedText,
+          );
+          combinedIngredients.addAll(dishParsed.ingredients);
+          combinedTraces.addAll(dishParsed.mayContain);
+        }
+        ingredients = _mergeUnique(combinedIngredients);
+        mayContain = _mergeUnique(combinedTraces);
+      } else {
+        final ParsedIngredients merged = _parseAndMergeText(
+          rawText,
+          translatedText,
+        );
+        ingredients = merged.ingredients;
+        mayContain = merged.mayContain;
+      }
+    } else {
+      resolvedMenuDishes = menuDishes == null
+          ? const <MenuDishVerdict>[]
+          : List<MenuDishVerdict>.unmodifiable(menuDishes);
+
+      final ParsedIngredients merged = _parseAndMergeText(
+        rawText,
+        translatedText,
+      );
+      ingredients = merged.ingredients;
+      mayContain = merged.mayContain;
+    }
 
     final bool lowConfidence = ocrConfidence < minSafeOcrConfidence;
     final bool noVerifiableIngredients =
@@ -290,6 +326,38 @@ abstract final class LabelIqSafetyEngine {
       profileVerdicts: List<ProfileVerdict>.unmodifiable(profileVerdicts),
       alternatives: List<SafeAlternative>.unmodifiable(alternatives),
       source: source,
+      menuDishes: List<MenuDishVerdict>.unmodifiable(resolvedMenuDishes),
+    );
+  }
+
+  static ParsedIngredients _parseAndMergeText(
+    String rawText,
+    String? translatedText,
+  ) {
+    final ParsedIngredients parsedRaw = parseIngredientList(rawText);
+    final ParsedIngredients parsedTranslated =
+        (translatedText != null && translatedText.trim().isNotEmpty)
+            ? parseIngredientList(translatedText)
+            : const ParsedIngredients(
+                ingredients: <String>[],
+                mayContain: <String>[],
+              );
+
+    // Combine tokens from raw & translated text (preferring translated when
+    // raw text is non-Latin, while keeping both for complete matching).
+    return ParsedIngredients(
+      ingredients: List<String>.unmodifiable(
+        _mergeUnique(<String>[
+          ...parsedTranslated.ingredients,
+          ...parsedRaw.ingredients,
+        ]),
+      ),
+      mayContain: List<String>.unmodifiable(
+        _mergeUnique(<String>[
+          ...parsedTranslated.mayContain,
+          ...parsedRaw.mayContain,
+        ]),
+      ),
     );
   }
 
