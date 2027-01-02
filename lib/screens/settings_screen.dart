@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,77 +6,26 @@ import 'package:flutter/services.dart';
 import '../core/l10n/app_l10n.dart';
 import '../core/state/labeliq_controller.dart';
 import '../core/theme/labeliq_theme.dart';
-import '../models/labeliq_models.dart';
+import '../services/profile_backup_codec.dart';
 import 'verdict_sheet.dart';
 
-/// Validated JSON backup result returned by [parseBackupPayload].
-class ParsedBackupSnapshot {
-  const ParsedBackupSnapshot({
-    required this.profiles,
-    this.locale,
-    this.themeMode,
-    this.offlineMode,
-  });
+export '../services/profile_backup_codec.dart'
+    show
+        ProfileBackupCodec,
+        ProfileBackupErrorCode,
+        ProfileBackupException,
+        ProfileBackupSnapshot;
 
-  final List<HealthProfile> profiles;
-  final AppLocale? locale;
-  final ThemeMode? themeMode;
-  final bool? offlineMode;
-}
+/// Backward-compatible alias for [ProfileBackupSnapshot].
+typedef ParsedBackupSnapshot = ProfileBackupSnapshot;
 
-/// Validates and parses a `schemaVersion: 1` LabelIQ JSON backup payload.
+/// Validates and parses a `schemaVersion: 1` LabelIQ JSON backup payload
+/// via [ProfileBackupCodec.decode].
 ///
-/// Throws [FormatException] when JSON syntax, schema version, or profile
-/// definitions are invalid.
-ParsedBackupSnapshot parseBackupPayload(String rawJson) {
-  final Object? decoded = jsonDecode(rawJson);
-  if (decoded is! Map<String, dynamic>) {
-    throw const FormatException('Backup root must be a JSON object.');
-  }
-
-  final Object? version = decoded['schemaVersion'];
-  if (version != 1) {
-    throw const FormatException('Unsupported backup schemaVersion.');
-  }
-
-  final Object? rawProfiles = decoded['profiles'];
-  if (rawProfiles is! List<dynamic> || rawProfiles.isEmpty) {
-    throw const FormatException('Backup must contain at least one profile.');
-  }
-
-  final List<HealthProfile> profiles = <HealthProfile>[];
-  for (final Object? entry in rawProfiles) {
-    if (entry is Map<String, dynamic>) {
-      profiles.add(HealthProfile.fromJson(entry));
-    } else if (entry is Map) {
-      profiles.add(HealthProfile.fromJson(Map<String, dynamic>.from(entry)));
-    } else {
-      throw const FormatException('Invalid profile entry in backup.');
-    }
-  }
-
-  final Object? rawLocale = decoded['locale'];
-  final AppLocale? locale =
-      rawLocale is String ? AppLocale.fromCode(rawLocale) : null;
-
-  final Object? rawTheme = decoded['themeMode'];
-  ThemeMode? themeMode;
-  if (rawTheme == 'dark') {
-    themeMode = ThemeMode.dark;
-  } else if (rawTheme == 'light') {
-    themeMode = ThemeMode.light;
-  }
-
-  final Object? rawOffline = decoded['offlineMode'];
-  final bool? offlineMode = rawOffline is bool ? rawOffline : null;
-
-  return ParsedBackupSnapshot(
-    profiles: List<HealthProfile>.unmodifiable(profiles),
-    locale: locale,
-    themeMode: themeMode,
-    offlineMode: offlineMode,
-  );
-}
+/// Throws [ProfileBackupException] (a [FormatException] subtype) when JSON
+/// syntax, schema version, or profile definitions are invalid.
+ProfileBackupSnapshot parseBackupPayload(String rawJson) =>
+    ProfileBackupCodec.decode(rawJson);
 
 /// Settings & Pro tab featuring live 4-language (`FR/EN/ES/DE`) selector,
 /// Obsidian Dark / Porcelain Light switch, offline engine toggle, Allergy Card
@@ -384,9 +332,7 @@ class SettingsScreen extends StatelessWidget {
     final LabelIqController ctrlRead = context.labelIqRead;
     final AppL10n l10n = ctrlRead.l10n;
     final LabelIqPalette liq = context.liq;
-    final String jsonPayload = const JsonEncoder.withIndent('  ').convert(
-      ctrlRead.toBackupJson(),
-    );
+    final String jsonPayload = ctrlRead.exportBackupJson();
 
     await showDialog<void>(
       context: context,
@@ -480,16 +426,7 @@ class SettingsScreen extends StatelessWidget {
 
     if (parsed != null && context.mounted) {
       unawaited(HapticFeedback.mediumImpact());
-      ctrlRead.replaceProfiles(parsed.profiles, refreshSampleHistory: true);
-      if (parsed.locale != null) {
-        ctrlRead.setLocale(parsed.locale!);
-      }
-      if (parsed.themeMode != null) {
-        ctrlRead.setThemeMode(parsed.themeMode!);
-      }
-      if (parsed.offlineMode != null) {
-        ctrlRead.setOfflineMode(parsed.offlineMode!);
-      }
+      ctrlRead.restoreFromBackup(parsed, refreshSampleHistory: true);
       final AppL10n activeL10n = ctrlRead.l10n;
       ScaffoldMessenger.of(context)
         ..clearSnackBars()

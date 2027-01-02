@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/sample_scans.dart';
 import '../../models/labeliq_models.dart';
+import '../../services/profile_backup_codec.dart';
 import '../../services/safety_engine.dart';
 import '../l10n/app_l10n.dart';
 
@@ -503,21 +504,81 @@ class LabelIqController extends ChangeNotifier {
     return true;
   }
 
+  /// Builds an immutable [ProfileBackupSnapshot] from current controller state.
+  ProfileBackupSnapshot toBackupSnapshot({DateTime? exportedAt}) {
+    return ProfileBackupSnapshot(
+      schemaVersion: ProfileBackupCodec.currentSchemaVersion,
+      profiles: _profiles,
+      pantryItems: _pantryItems,
+      hasPantryItems: true,
+      locale: _locale,
+      themeMode: _themeMode,
+      offlineMode: _offlineMode,
+      trialActivated: _trialActivated,
+      exportedAt: exportedAt,
+    );
+  }
+
   /// Serializes controller state into a versioned JSON-compatible snapshot.
-  Map<String, dynamic> toBackupJson() {
-    return <String, dynamic>{
-      'schemaVersion': 1,
-      'locale': _locale.code,
-      'themeMode': _themeMode == ThemeMode.dark ? 'dark' : 'light',
-      'offlineMode': _offlineMode,
-      'trialActivated': _trialActivated,
-      'profiles': _profiles
-          .map((HealthProfile profile) => profile.toJson())
-          .toList(growable: false),
-      'pantryItems': _pantryItems
-          .map((PantryItem item) => item.toJson())
-          .toList(growable: false),
-    };
+  Map<String, dynamic> toBackupJson({DateTime? exportedAt}) {
+    return ProfileBackupCodec.toJsonMap(
+      profiles: _profiles,
+      pantryItems: _pantryItems,
+      locale: _locale,
+      themeMode: _themeMode,
+      offlineMode: _offlineMode,
+      trialActivated: _trialActivated,
+      exportedAt: exportedAt,
+    );
+  }
+
+  /// Encodes controller state into a validated `schemaVersion: 1` JSON string.
+  String exportBackupJson({bool pretty = true, DateTime? exportedAt}) {
+    return ProfileBackupCodec.encode(
+      toBackupSnapshot(exportedAt: exportedAt),
+      pretty: pretty,
+    );
+  }
+
+  /// Atomically restores profiles, optional Safe Pantry items, and preferences
+  /// from a validated [ProfileBackupSnapshot], re-evaluating pantry safety.
+  void restoreFromBackup(
+    ProfileBackupSnapshot snapshot, {
+    bool refreshSampleHistory = true,
+  }) {
+    _profiles = List<HealthProfile>.unmodifiable(snapshot.profiles);
+    if (snapshot.hasPantryItems) {
+      _pantryItems = List<PantryItem>.unmodifiable(snapshot.pantryItems);
+    }
+    if (snapshot.locale != null) {
+      _locale = snapshot.locale!;
+    }
+    if (snapshot.themeMode != null) {
+      _themeMode = snapshot.themeMode!;
+    }
+    if (snapshot.offlineMode != null) {
+      _offlineMode = snapshot.offlineMode!;
+    }
+    if (snapshot.trialActivated != null) {
+      _trialActivated = snapshot.trialActivated!;
+    }
+    if (refreshSampleHistory) {
+      _history = List<ScanResult>.unmodifiable(buildSampleScans(_profiles));
+    }
+    _reevaluatePantrySilently();
+    notifyListeners();
+  }
+
+  /// Decodes, validates, and applies a `schemaVersion: 1` JSON backup string.
+  ///
+  /// Throws [ProfileBackupException] without mutating state if validation fails.
+  ProfileBackupSnapshot importBackupJson(
+    String rawJson, {
+    bool refreshSampleHistory = true,
+  }) {
+    final ProfileBackupSnapshot snapshot = ProfileBackupCodec.decode(rawJson);
+    restoreFromBackup(snapshot, refreshSampleHistory: refreshSampleHistory);
+    return snapshot;
   }
 }
 
